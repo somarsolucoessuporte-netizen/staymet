@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getLoginProfile } from '@/lib/login-profile'
 import { prisma } from '@/lib/prisma'
 import { routing } from '@/i18n/routing'
 import { getRoleDashboard } from '@/lib/utils'
@@ -37,40 +38,21 @@ export async function GET(request: Request) {
       return loginError(failReason)
     }
   }
-  let dbUser = await prisma.user.findUnique({ where: { supabaseId: authUser.id } })
+  if (next) return NextResponse.redirect(`${origin}${next}`)
 
-  // Só cria o User automaticamente em login social; e-mail/senha é criado pelo /register
-  const isOAuth = authUser.app_metadata?.provider !== 'email'
-  if (!dbUser && !isOAuth) {
-    return NextResponse.redirect(`${origin}${next ?? `/${locale}/login`}`)
-  }
-
-  if (!dbUser) {
-    const email = authUser.email
-    if (!email) {
-      await supabase.auth.signOut()
-      return loginError('oauth_email')
-    }
-
-    // E-mail já cadastrado com outra conta do Supabase: não sobrescreve o vínculo
-    const sameEmail = await prisma.user.findUnique({ where: { email } })
-    if (sameEmail) {
-      await supabase.auth.signOut()
+  const { profile, needsInvite } = await getLoginProfile(authUser)
+  if (!profile && authUser.email) {
+    const existing = await prisma.user.findUnique({
+      where: { email: authUser.email },
+      select: { id: true },
+    })
+    if (existing) {
+      await supabase.auth.signOut({ scope: 'local' })
       return loginError('oauth_conflict')
     }
-
-    const meta = authUser.user_metadata ?? {}
-    dbUser = await prisma.user.create({
-      data: {
-        supabaseId: authUser.id,
-        email,
-        name: meta.full_name ?? meta.name ?? email.split('@')[0],
-        avatarUrl: meta.avatar_url ?? meta.picture ?? null,
-        role: 'HOSPEDE',
-      },
-    })
   }
 
-  const destination = next ?? getRoleDashboard(dbUser.role).replace('/pt-BR', `/${locale}`)
+  if (!profile || needsInvite) return loginError('convite')
+  const destination = getRoleDashboard(profile.role).replace('/pt-BR', `/${locale}`)
   return NextResponse.redirect(`${origin}${destination}`)
 }

@@ -24,6 +24,7 @@ type FormData = z.infer<typeof schema>
 
 // Erros devolvidos por /auth/callback
 const callbackErrors: Record<string, string> = {
+  convite: 'Para acessar o painel, peça ao gestor que convide este e-mail e o vincule ao imóvel correto. Depois, entre novamente.',
   oauth: 'Não foi possível entrar com o Google. Tente novamente.',
   oauth_email: 'Sua conta Google não informou um e-mail.',
   oauth_conflict: 'Este e-mail já tem conta. Entre com e-mail e senha.',
@@ -69,7 +70,8 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/me')
       if (!alive || !res.ok) return
       const me = await res.json()
-      if (me?.role) router.replace(getRoleDashboard(me.role).replace('/pt-BR', `/${locale}`))
+      if (me.needsInvite) router.replace(`/${locale}/login?error=convite`)
+      else if (me?.role) router.replace(getRoleDashboard(me.role).replace('/pt-BR', `/${locale}`))
     })
     return () => { alive = false }
   }, [locale, router])
@@ -93,12 +95,16 @@ export default function LoginPage() {
     const res = await fetch('/api/auth/me')
     if (res.ok) {
       const me = await res.json()
+      if (me.needsInvite) {
+        router.replace(`/${locale}/login?error=convite`)
+        return
+      }
       if (me?.role) {
         router.push(getRoleDashboard(me.role).replace('/pt-BR', `/${locale}`))
         return
       }
     }
-    router.push(`/${locale}/gestor/dashboard`)
+    setError('Não foi possível consultar o seu perfil. Tente novamente.')
   }
 
   return (
