@@ -7,7 +7,7 @@ export async function getLoginProfile(user: User) {
     select: {
       id: true, name: true, email: true, role: true, avatarUrl: true, language: true,
       managedProperties: {
-        where: { active: true, role: 'ANFITRIAO', property: { active: true } },
+        where: { active: true, role: 'ANFITRIAO' },
         take: 1,
         select: { id: true },
       },
