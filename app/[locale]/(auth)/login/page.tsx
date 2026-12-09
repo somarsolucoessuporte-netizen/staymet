@@ -124,7 +124,10 @@ export default function LoginPage() {
         <LoginNotice />
       </Suspense>
 
-      <GoogleSignInButton label="Entrar com Google" />
+      <div className="space-y-3">
+        <GoogleSignInButton label="Entrar com Google" />
+        <GoogleSignInButton label="Criar conta de anfitrião" hostSignup />
+      </div>
 
       <AuthDivider label="ou entre com e-mail" />
 

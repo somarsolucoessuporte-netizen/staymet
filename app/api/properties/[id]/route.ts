@@ -1,3 +1,5 @@
+import { getCurrentDbUser } from '@/lib/guia-access'
+import { propertyScope } from '@/lib/occurrence-access'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
@@ -7,8 +9,12 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const property = await prisma.property.findUnique({
-    where: { id },
+  const caller = await getCurrentDbUser()
+  const scope = caller && propertyScope(caller)
+  if (!scope) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+
+  const property = await prisma.property.findFirst({
+    where: { ...scope, id },
     include: {
       owner: { select: { name: true, email: true } },
     },

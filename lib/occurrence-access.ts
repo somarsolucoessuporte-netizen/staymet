@@ -16,7 +16,7 @@ const FULL: Role[] = ['ADMINISTRADOR', 'GESTOR']
 /** Filtro de imóveis que o usuário pode VER */
 export function propertyScope(user: DbUser): Prisma.PropertyWhereInput | null {
   if (FULL.includes(user.role)) return {}
-  if (user.role === 'ANFITRIAO') return { users: { some: { userId: user.id, active: true } } }
+  if (user.role === 'ANFITRIAO') return { users: { some: { userId: user.id, active: true, role: 'ANFITRIAO' as const } } }
   if (user.role === 'PROPRIETARIO') return { OR: [{ ownerId: user.id }, { users: { some: { userId: user.id, active: true } } }] }
   if (user.role === 'PRESTADOR') return { tasks: { some: { assigneeId: user.id } } }
   return null

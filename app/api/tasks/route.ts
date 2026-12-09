@@ -1,6 +1,7 @@
+import { getCurrentDbUser } from '@/lib/guia-access'
+import { propertyScope } from '@/lib/occurrence-access'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
 
 const schema = z.object({
@@ -15,12 +16,11 @@ const schema = z.object({
 })
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const caller = await getCurrentDbUser()
+  if (!caller) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const dbUser = await prisma.user.findUnique({ where: { supabaseId: user.id } })
-  if (!dbUser) return NextResponse.json({ error: 'User not found' }, { status: 404 })
+  const scope = propertyScope(caller)
+  if (!scope) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
 
   const { searchParams } = new URL(request.url)
   const propertyId = searchParams.get('propertyId')
@@ -29,10 +29,11 @@ export async function GET(request: NextRequest) {
 
   const tasks = await prisma.task.findMany({
     where: {
+      property: scope,
       ...(propertyId ? { propertyId } : {}),
       ...(status ? { status: status as 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'CANCELADA' } : {}),
       ...(assigneeId ? { assigneeId } : {}),
-      ...(dbUser.role === 'PRESTADOR' ? { assigneeId: dbUser.id } : {}),
+      ...(caller.role === 'PRESTADOR' ? { assigneeId: caller.id } : {}),
     },
     include: {
       property: { select: { name: true } },
@@ -46,21 +47,25 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const dbUser = await prisma.user.findUnique({ where: { supabaseId: user.id } })
-  if (!dbUser) return NextResponse.json({ error: 'User not found' }, { status: 404 })
+  const caller = await getCurrentDbUser()
+  if (!caller) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await request.json()
   const parsed = schema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
 
+  const scope = propertyScope(caller)
+  if (!scope) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+  const { propertyId } = parsed.data
+  if (!await prisma.property.count({ where: { id: propertyId, ...scope } })) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+  if (parsed.data.reservationId && !await prisma.reservation.count({ where: { id: parsed.data.reservationId, propertyId } })) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+  if (caller?.role === 'ANFITRIAO' && parsed.data.assigneeId && parsed.data.assigneeId !== caller.id &&
+      !await prisma.propertyUser.count({ where: { propertyId, userId: parsed.data.assigneeId, active: true } })) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+
   const task = await prisma.task.create({
     data: {
       ...parsed.data,
-      creatorId: dbUser.id,
+      creatorId: caller.id,
       scheduledFor: parsed.data.scheduledFor ? new Date(parsed.data.scheduledFor) : undefined,
     },
   })

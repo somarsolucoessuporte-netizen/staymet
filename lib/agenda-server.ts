@@ -10,7 +10,7 @@ type DbUser = NonNullable<Awaited<ReturnType<typeof getCurrentDbUser>>>
 const FULL_ACCESS_ROLES = ['ADMINISTRADOR', 'GESTOR']
 
 function ownWhere(user: DbUser) {
-  if (user.role === 'ANFITRIAO') return { users: { some: { userId: user.id, active: true } } }
+  if (user.role === 'ANFITRIAO') return { users: { some: { userId: user.id, active: true, role: 'ANFITRIAO' as const } } }
   if (user.role === 'PROPRIETARIO') {
     return { OR: [{ ownerId: user.id }, { users: { some: { userId: user.id, active: true } } }] }
   }

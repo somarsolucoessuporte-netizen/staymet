@@ -24,7 +24,7 @@ export async function listGuiaProperties(user: DbUser) {
   }
   if (user.role !== 'ANFITRIAO') return []
   return prisma.property.findMany({
-    where: { active: true, users: { some: { userId: user.id, active: true } } },
+    where: { active: true, users: { some: { userId: user.id, active: true, role: 'ANFITRIAO' } } },
     select: { id: true, name: true },
     orderBy: { name: 'asc' },
   })
@@ -34,7 +34,7 @@ export async function canEditGuia(user: DbUser, propertyId: string) {
   if (FULL_ACCESS_ROLES.includes(user.role)) return true
   if (user.role !== 'ANFITRIAO') return false
   const link = await prisma.propertyUser.findFirst({
-    where: { propertyId, userId: user.id, active: true },
+    where: { propertyId, userId: user.id, active: true, role: 'ANFITRIAO' },
     select: { id: true },
   })
   return !!link

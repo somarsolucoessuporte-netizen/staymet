@@ -7,10 +7,11 @@ import { createClient } from '@/lib/supabase/client'
 interface GoogleSignInButtonProps {
   label?: string
   /** Caminho interno para onde ir após o login. Se omitido, vai para o painel do papel do usuário. */
+  hostSignup?: boolean
   next?: string
 }
 
-export function GoogleSignInButton({ label = 'Continuar com Google', next }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({ label = 'Continuar com Google', next, hostSignup }: GoogleSignInButtonProps) {
   const { locale } = useParams<{ locale: string }>()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -21,6 +22,7 @@ export function GoogleSignInButton({ label = 'Continuar com Google', next }: Goo
 
     const callback = new URL('/auth/callback', window.location.origin)
     callback.searchParams.set('locale', locale ?? 'pt-BR')
+    if (hostSignup) callback.searchParams.set('intent', 'host-signup')
     if (next) callback.searchParams.set('next', next)
 
     const { error: oauthError } = await createClient().auth.signInWithOAuth({

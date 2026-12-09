@@ -1,3 +1,4 @@
+import { propertyScope } from '@/lib/occurrence-access'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
@@ -24,6 +25,13 @@ export async function POST(req: NextRequest) {
   }
 
   const body = schema.parse(await req.json())
+  if (dbUser.role === 'ANFITRIAO') {
+    const property = propertyScope(dbUser)!
+    if (body.type === 'HOSPEDE' && (!body.reservationId || body.taskId ||
+        !await prisma.reservation.count({ where: { id: body.reservationId, property } }))) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+    if (body.type === 'PRESTADOR' && (!body.taskId || body.reservationId ||
+        !await prisma.task.count({ where: { id: body.taskId, property } }))) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+  }
   const expiresAt = new Date()
   expiresAt.setDate(expiresAt.getDate() + body.expiresInDays)
 

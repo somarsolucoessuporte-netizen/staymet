@@ -1,3 +1,5 @@
+import { getCurrentDbUser } from '@/lib/guia-access'
+import { propertyScope } from '@/lib/occurrence-access'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
@@ -20,7 +22,11 @@ export async function PATCH(
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  let authorized = !!user
+  const caller = user && await getCurrentDbUser()
+  const scope = caller && propertyScope(caller)
+  let authorized = Boolean(scope && await prisma.task.count({ where: {
+    id, property: scope, ...(caller?.role === 'PRESTADOR' ? { assigneeId: caller.id } : {}),
+  } }))
 
   // Autorização via magic token para prestadores sem sessão
   if (!authorized && magicToken) {

@@ -1,8 +1,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { z } from 'zod'
-import { PropertyType } from '@prisma/client'
+import { propertySchema, type PropertyInput } from '@/lib/property-schema'
+export type { PropertyInput } from '@/lib/property-schema'
 import { prisma } from '@/lib/prisma'
 import { getCurrentDbUser } from '@/lib/guia-access'
 import { ensurePublicBucket } from '@/lib/supabase/admin'
@@ -29,38 +29,6 @@ function revalidateProperty(id?: string) {
   revalidatePath('/[locale]/anfitriao/guia', 'page')
   if (id) revalidatePath(`/guia/${id}`)
 }
-
-const optionalText = z
-  .string()
-  .trim()
-  .optional()
-  .transform((v) => (v ? v : null))
-
-const time = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Horário inválido (use HH:MM).')
-
-const propertySchema = z.object({
-  name: z.string().trim().min(1, 'Informe o nome do imóvel.').max(120),
-  description: optionalText,
-  type: z.enum(PropertyType, { error: 'Tipo de imóvel inválido.' }),
-  ownerId: z.string().min(1, 'Selecione o proprietário.'),
-  maxGuests: z.coerce.number().int('Hóspedes deve ser um número inteiro.').min(1, 'Mínimo de 1 hóspede.').max(100),
-  address: z.string().trim().min(1, 'Informe o endereço.'),
-  city: z.string().trim().min(1, 'Informe a cidade.'),
-  state: z.string().trim().min(1, 'Informe o estado.').max(40),
-  zipCode: optionalText,
-  coverImageUrl: optionalText.refine(
-    (v) => v === null || /^https?:\/\//i.test(v),
-    'A foto de capa precisa ser um link http(s).',
-  ),
-  checkInTime: time,
-  checkOutTime: time,
-  rules: optionalText,
-  wifiName: optionalText,
-  wifiPassword: optionalText,
-  deliveryInstructions: optionalText,
-})
-
-export type PropertyInput = z.input<typeof propertySchema>
 
 async function parseInput(input: PropertyInput) {
   const parsed = propertySchema.safeParse(input)

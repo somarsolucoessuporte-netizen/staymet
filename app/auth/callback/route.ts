@@ -13,6 +13,7 @@ function safeNext(next: string | null) {
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
+  const hostSignup = searchParams.get('intent') === 'host-signup'
   const next = safeNext(searchParams.get('next'))
   const localeParam = searchParams.get('locale')
   const locale = routing.locales.includes(localeParam as (typeof routing.locales)[number])
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code)
   let authUser = data?.user ?? null
   if (error || !authUser) {
+    if (hostSignup) return loginError('oauth')
     // O retorno do Google às vezes chega duas vezes (ou o código já foi trocado):
     // se a sessão já existe, entra normalmente em vez de mostrar erro
     const { data: current } = await supabase.auth.getUser()
@@ -38,7 +40,7 @@ export async function GET(request: Request) {
       return loginError(failReason)
     }
   }
-  if (next) return NextResponse.redirect(`${origin}${next}`)
+  if (next && !hostSignup) return NextResponse.redirect(`${origin}${next}`)
 
   const { profile, needsInvite } = await getLoginProfile(authUser)
   if (!profile && authUser.email) {
@@ -52,6 +54,9 @@ export async function GET(request: Request) {
     }
   }
 
+  if (hostSignup && (!profile || needsInvite)) {
+    return NextResponse.redirect(`${origin}/${locale}/register/imovel`)
+  }
   if (!profile || needsInvite) return loginError('convite')
   const destination = getRoleDashboard(profile.role).replace('/pt-BR', `/${locale}`)
   return NextResponse.redirect(`${origin}${destination}`)

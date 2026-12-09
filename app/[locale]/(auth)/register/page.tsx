@@ -83,7 +83,7 @@ export default function RegisterPage() {
         </>
       }
     >
-      <GoogleSignInButton label="Cadastrar com Google" />
+      <GoogleSignInButton label="Criar conta de anfitrião com Google" hostSignup />
 
       <AuthDivider label="ou cadastre-se com e-mail" />
 

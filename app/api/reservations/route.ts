@@ -1,6 +1,7 @@
+import { getCurrentDbUser } from '@/lib/guia-access'
+import { propertyScope } from '@/lib/occurrence-access'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
 
 const schema = z.object({
@@ -18,9 +19,11 @@ const schema = z.object({
 })
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const caller = await getCurrentDbUser()
+  if (!caller) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const scope = propertyScope(caller)
+  if (!scope) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
 
   const { searchParams } = new URL(request.url)
   const propertyId = searchParams.get('propertyId')
@@ -28,6 +31,7 @@ export async function GET(request: NextRequest) {
 
   const reservations = await prisma.reservation.findMany({
     where: {
+      property: scope,
       ...(propertyId ? { propertyId } : {}),
       ...(status ? { status: status as 'CONFIRMADA' | 'EM_ANDAMENTO' | 'ENCERRADA' | 'CANCELADA' } : {}),
     },
@@ -42,13 +46,17 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const caller = await getCurrentDbUser()
+  if (!caller) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await request.json()
   const parsed = schema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
+
+  const scope = propertyScope(caller)
+  if (!scope) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
+  const { propertyId } = parsed.data
+  if (!await prisma.property.count({ where: { id: propertyId, ...scope } })) return NextResponse.json({ error: 'Sem acesso ao imóvel' }, { status: 403 })
 
   const reservation = await prisma.reservation.create({
     data: {
