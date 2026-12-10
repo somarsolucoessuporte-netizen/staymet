@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { RatePlan } from '@/lib/agenda-rates'
 import { CalendarDots, PlugsConnected, SignIn, SignOut, CaretRight } from '@phosphor-icons/react/ssr'
 import { prisma } from '@/lib/prisma'
 import { getCurrentDbUser } from '@/lib/guia-access'
@@ -49,7 +50,7 @@ export default async function AgendaPage({
   const gridStart = addDays(`${month}-01`, -7)
   const gridEnd = addDays(`${shiftMonth(month, 1)}-01`, 7)
 
-  const [rows, conflicts, moves, channels] = await Promise.all([
+  const [rows, conflicts, moves, channels, plans, nights] = await Promise.all([
     prisma.booking.findMany({
       where: {
         propertyId: selected.id,
@@ -66,6 +67,9 @@ export default async function AgendaPage({
       where: { propertyId: selected.id },
       select: { lastStatus: true },
     }),
+    prisma.$queryRaw<RatePlan[]>`SELECT "baseCents", adjustments FROM "AgendaRatePlan" WHERE "propertyId" = ${selected.id}`,
+    prisma.$queryRaw<{ day: string; cents: number }[]>`SELECT to_char(night, 'YYYY-MM-DD') AS day, cents
+      FROM "AgendaNightRate" WHERE "propertyId" = ${selected.id} AND night BETWEEN ${gridStart}::date AND ${gridEnd}::date`,
   ])
 
   const all = rows.map(serializeBooking)
@@ -88,7 +92,7 @@ export default async function AgendaPage({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-extrabold">
-            <CalendarDots size={22} className="text-[#1A56DB]" /> Agenda
+            <CalendarDots size={22} className="text-[#1A56DB]" /> Channel Manager
           </h1>
           <p className="text-sm text-[#64748B]">Airbnb, Booking, Vrbo e reservas diretas num só calendário</p>
         </div>
@@ -120,6 +124,8 @@ export default async function AgendaPage({
         monthLabel={capitalize(monthFmt.format(isoToDate(`${month}-01`)))}
         today={today}
         bookings={bookings}
+        plan={plans[0] ?? null}
+        rates={Object.fromEntries(nights.map(({ day, cents }) => [day, cents]))}
         conflictIds={conflictIds}
         prevHref={hrefFor(selected.id, shiftMonth(month, -1))}
         nextHref={hrefFor(selected.id, shiftMonth(month, 1))}

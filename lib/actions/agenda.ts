@@ -84,12 +84,12 @@ function parseAmount(raw: string | null) {
 
 /**
  * Reserva direta/OLX/outro ou bloqueio de datas. Se sobrepor algo confirmado, devolve a lista
- * e só grava quando o anfitrião confirmar (confirmOverlap = true).
+ * e mantém as datas ocupadas.
  */
 export async function createManualBooking(
   propertyId: string,
   input: ManualBookingInput,
-  confirmOverlap = false,
+
 ): Promise<ManualBookingResult> {
   try {
     const user = await assertAccess(propertyId)
@@ -100,36 +100,39 @@ export async function createManualBooking(
 
     const start = isoToDate(v.startDate)
     const end = isoToDate(v.endDate)
-    if (!confirmOverlap) {
-      const clash = await prisma.booking.findMany({
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Property" WHERE id = ${propertyId} FOR UPDATE`
+      const clash = await tx.booking.findMany({
         where: { propertyId, status: 'CONFIRMADA', startDate: { lt: end }, endDate: { gt: start } },
         include: { channel: { select: { platform: true } } },
         orderBy: { startDate: 'asc' },
       })
       if (clash.length) {
         return {
-          ok: false,
+          ok: false as const,
           error: 'Essas datas já estão ocupadas.',
           overlaps: clash.map(serializeBooking).map((b) => `${bookingLabel(b)} · ${bookingRange(b)}`),
         }
       }
-    }
 
-    const isBlock = v.kind === 'BLOQUEIO'
-    await prisma.booking.create({
-      data: {
-        propertyId,
-        source: isBlock ? 'BLOQUEIO' : v.source ?? 'DIRETO',
-        startDate: start,
-        endDate: end,
-        guestName: isBlock ? null : v.guestName,
-        guestContact: isBlock ? null : v.guestContact,
-        guestsCount: isBlock ? null : v.guestsCount ?? null,
-        amount: isBlock ? null : amount,
-        notes: v.notes,
-        createdById: user.id,
-      },
+      const isBlock = v.kind === 'BLOQUEIO'
+      await tx.booking.create({
+        data: {
+          propertyId,
+          source: isBlock ? 'BLOQUEIO' : v.source ?? 'DIRETO',
+          startDate: start,
+          endDate: end,
+          guestName: isBlock ? null : v.guestName,
+          guestContact: isBlock ? null : v.guestContact,
+          guestsCount: isBlock ? null : v.guestsCount ?? null,
+          amount: isBlock ? null : amount,
+          notes: v.notes,
+          createdById: user.id,
+        },
+      })
+      return null
     })
+    if (result) return result
 
     refresh()
     return { ok: true, conflicts: await conflictCount(propertyId) }

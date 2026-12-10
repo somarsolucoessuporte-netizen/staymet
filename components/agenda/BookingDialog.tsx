@@ -60,7 +60,7 @@ function BookingForm({
   const [busy, startTransition] = useTransition()
   const { toast } = useToast()
 
-  const submit = (confirmOverlap: boolean) => {
+  const submit = () => {
     setError(null)
     const input: ManualBookingInput = {
       kind,
@@ -74,7 +74,7 @@ function BookingForm({
       notes,
     }
     startTransition(async () => {
-      const res = await createManualBooking(propertyId, input, confirmOverlap)
+      const res = await createManualBooking(propertyId, input)
       if (!res.ok) {
         if (res.overlaps) setOverlaps(res.overlaps)
         else setError(res.error)
@@ -93,7 +93,7 @@ function BookingForm({
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        submit(false)
+        submit()
       }}
       className="space-y-3"
     >
@@ -190,14 +190,12 @@ function BookingForm({
           <ul className="space-y-0.5 text-xs text-red-800">
             {overlaps.map((o) => <li key={o}>• {o}</li>)}
           </ul>
-          <p className="text-xs text-red-700">Salvar assim vai gerar um conflito de datas.</p>
+
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button type="button" onClick={() => setOverlaps(null)} className="h-10 rounded-xl bg-white text-sm font-semibold text-[#475569] ring-1 ring-black/10">
               Rever datas
             </button>
-            <button type="button" disabled={busy} onClick={() => submit(true)} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-red-600 text-sm font-semibold text-white disabled:opacity-60">
-              {busy && <CircleNotch size={16} className="animate-spin" />} Salvar mesmo assim
-            </button>
+
           </div>
         </div>
       ) : (

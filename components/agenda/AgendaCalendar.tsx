@@ -2,6 +2,8 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
+import { RateEditor } from '@/components/agenda/RateEditor'
+import { formatRate, type RatePlan } from '@/lib/agenda-rates'
 import {
   CaretLeft, CaretRight, Plus, Prohibit, SignIn, SignOut, Bed, Users, CurrencyCircleDollar, Phone, NoteBlank,
   WarningCircle, Trash, CircleNotch,
@@ -40,6 +42,8 @@ export function AgendaCalendar({
   today,
   bookings,
   conflictIds,
+  plan,
+  rates,
   prevHref,
   nextHref,
 }: {
@@ -48,6 +52,8 @@ export function AgendaCalendar({
   monthLabel: string
   today: string
   bookings: AgendaBooking[]
+  plan: RatePlan | null
+  rates: Record<string, number>
   conflictIds: string[]
   prevHref: string
   nextHref: string
@@ -107,6 +113,7 @@ export function AgendaCalendar({
             const inMonth = d.startsWith(month)
             const items = touching(d).filter((b) => (laneOf.get(b.id) ?? 0) < MAX_LANES)
             const extra = touching(d).length - items.length
+            const cents = rates[d] ?? plan?.baseCents
             const isSel = d === selected
             const conflict = conflictDay(d)
             return (
@@ -131,6 +138,7 @@ export function AgendaCalendar({
                 >
                   {Number(d.slice(8))}
                 </span>
+                {cents !== undefined && <span className="ml-1 truncate text-[9px]">{formatRate(cents)}</span>}
                 {conflict && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" aria-label="Conflito" />}
                 <span className="relative mt-auto mb-1.5 block h-[22px] w-full">
                   {items.map((b) => {
@@ -175,6 +183,8 @@ export function AgendaCalendar({
       {selected && (
         <DayDetail propertyId={propertyId} day={selected} bookings={touching(selected)} conflicts={conflicts} onAdd={setDialog} />
       )}
+
+      {selected && <RateEditor key={selected} propertyId={propertyId} day={selected} plan={plan} override={rates[selected]} />}
 
       <BookingDialog
         propertyId={propertyId}

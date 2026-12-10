@@ -164,7 +164,25 @@ model Property {
   statements   OwnerStatement[]
   bookings     Booking[]
   channels     CalendarChannel[]
+  ratePlan     AgendaRatePlan?
+  nightRates   AgendaNightRate[]
   guideEvents  GuideEvent[]
+}
+
+model AgendaRatePlan {
+  propertyId  String   @id
+  baseCents   Int
+  adjustments Json
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model AgendaNightRate {
+  propertyId String
+  night      DateTime @db.Date
+  cents      Int
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, night])
 }
 
 model PropertyUser {
