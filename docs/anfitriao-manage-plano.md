@@ -303,4 +303,118 @@ Migração `add_operacao_whatsapp.sql` (aplicada; só acrescenta).
 - **Insatisfação → alerta imediato** (Fase 6: marcador INSATISFACAO → `AlertaAtendimento` + IA pausada + aviso à equipe) e,
   agora, **o pedido de avaliação (POS_CHECKOUT) não é enviado** a quem reclamou/ficou insatisfeito nos últimos 30 dias.
 - Envio do FNRH ao governo: **não implementado** (pendência; campos prontos).
-## FASE 10 — Documentação final: PENDENTE (lista consolidada de chaves, ações humanas, flags e reversão).
+## FASE 10 — Fechamento
+
+### (a) Resumo por fase e commits
+
+| Fase | O que mudou | Commits staymet | Commits Hub (`central_somar`) |
+|---|---|---|---|
+| 0 | Levantamento, arquitetura, n8n só listado (25 workflows, nenhum tocado; decisão: pg_cron em vez de workflow AM_) | d1ea0b6 | — |
+| 1 | Nome "Anfitrião Manage" no app, PWA, mensagens e telas | 6ea7b09 | — |
+| 2 | Município (IBGE), feriados nacionais (BrasilAPI) + estaduais/municipais/eventos reais, multiplicadores, tela admin | 2680a62 | — |
+| 3 | Tarifa por dia (MANUAL/SUGESTÃO), modo Tarifas na agenda, adaptador de canais (NoOp) | afc14c6 | — |
+| 4 | Alertas sazonais de tarifa + cron pg_cron 09:00 | 1df3464 | — |
+| 5 | IA de eventos: estrutura e revisão, desligada, sem fonte | 88e9a84 | — |
+| 6 | API `/api/integracao/hub/*`, token por conta, tela WhatsApp, agente Anfitrião no Hub | aaee783, 13a130b | 05e676d |
+| 7 | Jornada da reserva, 18 modelos em rascunho, wa.me sem telefone, cron do Hub | 8515fbc | bf45614 |
+| 8 | Pré-reserva com prazo, confirmação do dono, extras, Pix | ea230d6 | 435282f |
+| 9 | Aviso de limpeza, prestador → ocorrência com foto, ficha FNRH, sem avaliação após reclamação | 0003844, e773248 | 4bb8630 |
+| 10 | Este fechamento | (este commit) | — |
+
+Validação de cada fase: `tsc` + `build` (staymet); `turbo type-check`, `vitest` (2007 testes existentes) e build do web (Hub).
+Obs.: em rodadas sob carga, o teste `ai-guard` (varredura de arquivos) estourou o tempo de 5 s; isolado passa — não é violação.
+
+### Tabelas, rotas e migrações novas
+
+- staymet (todas aplicadas pela CLI, só acrescentam): `add_datas_especiais`, `add_tarifa_origem`, `add_alertas_tarifa`,
+  `add_cron_tarifa_sazonal`, `add_integracao_hub`, `add_jornada`, `add_reserva_direta`, `add_operacao_whatsapp`.
+  Tabelas: DataEspecial, MultiplicadorSazonal, AlertaTarifa, IntegracaoHub, ImovelWhatsapp, AlertaAtendimento,
+  JornadaEtapaConfig, ModeloMensagem, JornadaEnvio, ExtraImovel, PreReserva, PedidoExtra (+ colunas em Property, AgendaNightRate, Booking).
+- Rotas staymet: `/api/ibge/municipios/[uf]`, `/api/cron/tarifa-sazonal`, `/api/cron/eventos-ia` (não agendada),
+  `/api/integracao/hub/{imoveis, imoveis/[id], reserva-ativa, disponibilidade, ocorrencias, sugestoes, alertas, status, jornada,
+  pre-reservas, extras, contato, ficha}`. Telas: `/admin/datas-especiais`, `/anfitriao/whatsapp`, `/anfitriao/whatsapp/reservas`.
+- Hub: migração `210_anfitriao_manage` (aplicada via Management API), `/settings/anfitriao`, `/api/cron/anfitriao-jornada`
+  (vercel.json, 13:00 UTC), `apps/web/lib/anfitriao/*`, `packages/shared/src/anfitriao-agent.ts`, ganchos opcionais no pipeline.
+- iCal (exportação/importação e `/api/cron/ical-sync`) **não foi alterado**. n8n **não foi tocado**.
+
+### (b) Lista de chaves
+
+| Variável | Projeto | Situação | Onde cadastrar |
+|---|---|---|---|
+| DATABASE_URL, DIRECT_URL | staymet | encontrada (.env) | Vercel staymet (já em uso) |
+| NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY | staymet | encontradas | Vercel staymet (já em uso) |
+| CRON_SECRET | staymet | encontrada (+ Vault `staymet_cron_secret`) | Vercel staymet (já em uso) |
+| NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_APP_NAME | staymet | encontradas | Vercel staymet; conferir APP_NAME = "Anfitrião Manage" |
+| TARIFA_SAZONAL_DESLIGADO | staymet | nova, opcional (ausente = alertas ligados) | Vercel staymet, só para desligar (`1`) |
+| EVENTOS_IA_ATIVO, EVENTOS_IA_FONTE | staymet | novas, ausentes (= desligado) | Vercel staymet, só após autorizar custo |
+| CHANNEL_RATE_ADAPTER | staymet | nova, ausente (= NoOp) | Vercel staymet, quando houver Channex |
+| ANFITRIAO_HUB_ATIVO | Hub | **nova, ausente (= desligado)** | Vercel Hub (`true` para liberar) |
+| ANFITRIAO_JORNADA_ATIVO | Hub | **nova, ausente (= desligado)** | Vercel Hub (`true` para liberar) |
+| ACCESS_TOKEN_ENCRYPTION_KEY, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, META_* | Hub | encontradas | Vercel Hub (já em uso) |
+| GROQ_API_KEY | Hub | encontrada | Vercel Hub (já em uso) |
+| GEMINI_API_KEY, OPENAI_API_KEY | Hub | não estão nos .env locais | conferir na Vercel Hub (rodízio usa se existirem) |
+| SUPABASE_ACCESS_TOKEN | Hub (raiz) | encontrada | só local (scripts de migração) |
+| Token `amh_…` da conta | staymet → Hub | gerado pelo dono | colado em Hub › /settings/anfitriao (fica cifrado) |
+
+### (c) Ações humanas, em ordem
+
+1. **Vercel staymet**: conferir `NEXT_PUBLIC_APP_NAME=Anfitrião Manage` e redeploy.
+2. **Supabase Auth (staymet)**: Authentication › Emails: trocar "Staymet" por "Anfitrião Manage" no remetente e nos modelos
+   (a API recusou o token disponível).
+3. **Logo**: nova arte para `public/logo.png` (a imagem ainda diz MANAGEMENT).
+4. **Feriados de Cruz/CE**: confirmar leis municipais e cadastrar em Admin › Datas especiais.
+5. **Hub › Configurações › WhatsApp**: o dono conecta o próprio número (Embedded Signup existente).
+6. **Modelos na Meta**: no Hub › Modelos, criar os `am_*` (nomes, idiomas e textos da Fase 7/9), categoria UTILITY, enviar
+   para aprovação; quando aprovados, marcar APROVADO em `ModeloMensagem` (informativo).
+7. **Anfitrião Manage › WhatsApp**: "Gerar token" → copiar.
+8. **Hub › /settings/anfitriao**: colar endereço + token → "Testar" → "Ativar vínculo".
+9. **Ligar o recurso** (piloto em um tenant): Vercel Hub `ANFITRIAO_HUB_ATIVO=true`; SQL no Hub
+   `insert into tenant_flags (tenant_id, flag, enabled) values ('<tenant>', 'anfitriao_agente', true) on conflict (tenant_id, flag) do update set enabled = true;`;
+   IA do tenant ligada; no Anfitrião Manage ligar o agente no imóvel.
+10. **Jornada**: ligar etapas por imóvel; Vercel Hub `ANFITRIAO_JORNADA_ATIVO=true` (só envia modelo aprovado).
+11. **Reserva direta**: preencher Pix (tipo, chave, titular, cidade) e prazo; ligar "Agente pode fazer pré-reservas".
+12. **Limpeza**: cadastrar telefone do prestador, escolher em "Aviso de limpeza" e ligar.
+13. **Decisões**: contratar Channex (preço nos canais); autorizar custo e fonte da IA de eventos; incluir custo de mensagens
+    de modelo no preço do plano; definir se haverá envio automático da FNRH.
+
+### (d) Flags e como ligar/desligar
+
+| Flag | Onde | Padrão | Desligar |
+|---|---|---|---|
+| `ANFITRIAO_HUB_ATIVO` | env Vercel Hub | ausente = OFF | remover/`false` + redeploy |
+| `anfitriao_agente` | `tenant_flags` (Hub) por cliente | ausente = OFF | `update tenant_flags set enabled=false where flag='anfitriao_agente'` |
+| Vínculo ativo | Hub › /settings/anfitriao | OFF | "Pausar vínculo" |
+| `ANFITRIAO_JORNADA_ATIVO` | env Vercel Hub | ausente = OFF | remover |
+| Agente por imóvel | Anfitrião Manage › WhatsApp | OFF | interruptor |
+| Etapas da jornada | Anfitrião Manage › WhatsApp | OFF | interruptor por etapa |
+| Reserva direta | Anfitrião Manage › Reserva direta | OFF | desmarcar |
+| Aviso de limpeza | Anfitrião Manage › WhatsApp | OFF | desmarcar |
+| Extras | por extra | ativo ao cadastrar | "Pausar" |
+| `EVENTOS_IA_ATIVO` | env staymet | OFF | remover |
+| `TARIFA_SAZONAL_DESLIGADO` | env staymet | alertas ON | `1` |
+| `CHANNEL_RATE_ADAPTER` | env staymet | NoOp | remover |
+| Token do Hub | Anfitrião Manage › WhatsApp | — | "Revogar" (corta na hora) |
+
+### (e) O que pode quebrar e como reverter
+
+- **Pipeline do Hub** (único ponto compartilhado com os clientes atuais): ganchos opcionais; sem `ANFITRIAO_HUB_ATIVO` a função
+  retorna antes de qualquer consulta. Reverter: `git revert 05e676d 435282f 4bb8630` no `central_somar` (ou só remover a env).
+- **Cron da jornada**: responde "desligado" sem a env. Reverter: `git revert bf45614` (remove rota e entrada no vercel.json).
+- **Alertas sazonais (pg_cron)**: `select cron.unschedule('anfitriao-tarifa-sazonal');` ou `TARIFA_SAZONAL_DESLIGADO=1`.
+- **Pré-reserva** não bloqueia Airbnb/Booking até o dono confirmar (risco de overbooking no intervalo; o prazo é curto e a
+  confirmação recusa se as datas já foram ocupadas).
+- **Ficha do hóspede** pode ficar na reserva antiga se o iCal recriar a reserva com outro UID.
+- **Pix** é conferido manualmente (sem PSP/webhook).
+- **Telefone**: reservas de canal via iCal não trazem telefone → agente não reconhece o hóspede até ele informar; jornada usa wa.me.
+- **Tabelas novas** podem ser removidas sem afetar dados antigos (todas novas; colunas novas com padrão). Remoção é destrutiva:
+  só com OK explícito.
+- **Código staymet**: `git revert <commit>` da fase; as migrações ficam (aditivas, sem efeito se o código sair).
+- Backups deixados: `git stash` "backup-antes-anfitriao-manage" no staymet e o worktree `C:\SOMAR\CLIENTES\somar_hub_anfitriao`
+  (branch `anfitriao-manage`); o checkout local `somar_hub` não foi tocado.
+
+### Pendências e decisões
+- **Channex** (ou outro channel manager) para enviar preço aos canais — hoje só aviso + NoOp.
+- **IA de eventos** depende de autorização de custo e de uma fonte com link verificável.
+- **Modelos da Meta** precisam de aprovação; custo por mensagem de modelo entra no preço do plano.
+- Aviso ativo ao hóspede quando o dono confirma pré-reserva/extra (precisa de modelo aprovado).
+- Baixa automática do Pix (PSP), envio da FNRH, edição dos textos dos modelos pela tela.
