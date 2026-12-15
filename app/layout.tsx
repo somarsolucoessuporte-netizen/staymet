@@ -17,7 +17,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 })
 
 export const metadata: Metadata = {
-  title: 'Anfitrião Management — Gestão completa. Estadia perfeita.',
+  title: 'Anfitrião Manage — Gestão completa. Estadia perfeita.',
   description: 'Gestão completa. Estadia perfeita.',
   manifest: '/manifest.json',
   icons: {
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Anfitrião Management',
+    title: 'Anfitrião Manage',
   },
   formatDetection: {
     telephone: false,

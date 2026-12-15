@@ -12,7 +12,7 @@ import { SomarFooter } from '@/components/shared/SomarFooter'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Relatório do parceiro — Staymet',
+  title: 'Relatório do parceiro — Anfitrião Manage',
   robots: { index: false, follow: false },
 }
 
@@ -41,7 +41,7 @@ export default async function ParceiroPublicoPage({
       <div className="mx-auto w-full max-w-lg flex-1 space-y-4 px-4 pb-6">
         <header className="-mx-4 flex h-[60px] items-center gap-2.5 bg-gradient-to-r from-[#0F3A7A] to-[#1A56DB] px-4 text-white print:bg-none print:px-0 print:text-[#0F172A]">
           <Image src="/icone.png" alt="" width={28} height={28} className="rounded-md" />
-          <p className="text-sm font-semibold">Relatório de contatos · Staymet</p>
+          <p className="text-sm font-semibold">Relatório de contatos · Anfitrião Manage</p>
         </header>
 
         <PeriodChips current={range.periodo} options={PERIOD_OPTIONS} href={(p) => `${base}&periodo=${p}`} />

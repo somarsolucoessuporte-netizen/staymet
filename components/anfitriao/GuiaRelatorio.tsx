@@ -126,7 +126,7 @@ export function PartnerReportView({
         <p className="mt-2 text-lg font-bold leading-snug">
           <span className="text-2xl font-extrabold">{partnerName}</span> recebeu{' '}
           <span className="text-2xl font-extrabold tabular-nums">{totals.total.toLocaleString('pt-BR')}</span>{' '}
-          {totals.total === 1 ? 'contato' : 'contatos'} de hóspedes da {propertyName} via Staymet entre {between}.
+          {totals.total === 1 ? 'contato' : 'contatos'} de hóspedes da {propertyName} via Anfitrião Manage entre {between}.
         </p>
         {report.opens > 0 && (
           <p className="mt-2 text-sm text-white/80 print:text-[#475569]">

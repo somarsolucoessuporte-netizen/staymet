@@ -31,7 +31,7 @@ function NoAccessCode() {
         <Image src="/icone.png" alt="" width={36} height={36} className="rounded-lg object-contain" />
       </div>
       <h1 className="text-xl font-bold text-white mb-2" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
-        Bem-vindo ao Anfitrião Management
+        Bem-vindo ao Anfitrião Manage
       </h1>
       <p className="text-white/50 text-sm max-w-xs leading-relaxed">
         Você precisa de um link de acesso enviado pelo seu anfitrião.
@@ -95,11 +95,11 @@ export default async function GuestWelcomePage({
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-        {/* Anfitrião Management badge */}
+        {/* Anfitrião Manage badge */}
         <div className="absolute top-4 left-4 right-4 flex justify-between items-start">
           <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full px-3 py-1.5">
             <Image src="/icone.png" alt="" width={20} height={20} className="rounded-md object-contain" />
-            <span className="text-white text-xs font-medium">Anfitrião Management</span>
+            <span className="text-white text-xs font-medium">Anfitrião Manage</span>
           </div>
         </div>
 

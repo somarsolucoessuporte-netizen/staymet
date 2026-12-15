@@ -83,3 +83,16 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
 | Jornada | templates/jobs do Hub, `/guia/[id]/avaliar` | etapas por imóvel, textos pt/en/es em RASCUNHO (F7) |
 | Reserva direta/Pix | `Booking` DIRETO, `buildPixPayload` | pré-reserva com expiração, extras (F8) |
 | Operação | `Occurrence`, `Task`, prestadores | aviso de limpeza, ficha de hóspedes (F9) |
+
+---
+
+## FASE 1 — Renomear para "Anfitrião Manage"
+
+- Nome exibido trocado em: metadata (`app/layout.tsx`), manifest PWA (`public/manifest.json`, `name` e `short_name`),
+  i18n (`messages/pt-BR.json`, `messages/en.json`), telas do hóspede/prestador, instalar PWA, logos (`alt`), splash,
+  textos da tela Canais, relatório do parceiro, relatório do guia e mensagem de tarifas salvas.
+- **Não mudou**: domínio, rotas, tabelas, envs, nome do pacote npm, nem o conteúdo dos arquivos `.ics`
+  (`lib/ical-export.ts`/`lib/ical-sync.ts`, intocáveis) e o User-Agent técnico das chamadas externas.
+- E-mails: o Anfitrião Manage não envia e-mail próprio; os e-mails de convite/recuperação são do Supabase Auth, cujos
+  modelos ficam no painel do Supabase (sem acesso pela API daqui — ver "Ações humanas").
+- Reverter: `git revert <commit da Fase 1>`.

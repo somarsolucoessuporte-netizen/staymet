@@ -58,7 +58,7 @@ export function BrandMark({
       <div className="relative overflow-hidden" style={{ width, height: Math.round(CROP.h * scale) }}>
         <Image
           src="/logo.png"
-          alt="Anfitrião Management"
+          alt="Anfitrião Manage"
           width={1200}
           height={400}
           priority

@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Anfitrião Management",
+    "appName": "Anfitrião Manage",
     "tagline": "Gourmet management for your property.",
     "loading": "Loading...",
     "save": "Save",
@@ -35,7 +35,7 @@
     "name": "Full name",
     "phone": "Phone",
     "role": "Access profile",
-    "loginTitle": "Welcome to Anfitrião Management",
+    "loginTitle": "Welcome to Anfitrião Manage",
     "loginSubtitle": "Sign in to continue",
     "registerTitle": "Create account",
     "registerSubtitle": "Fill in the details below",

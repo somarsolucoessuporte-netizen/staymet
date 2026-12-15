@@ -38,7 +38,7 @@ export function PWAInstallGuide({ onDismiss }: PWAInstallGuideProps) {
             App instalado!
           </h2>
           <p className="text-gray-500 text-sm mb-5">
-            Encontre o Anfitrião Management na tela inicial do seu celular.
+            Encontre o Anfitrião Manage na tela inicial do seu celular.
           </p>
           <button
             onClick={onDismiss}
@@ -58,11 +58,11 @@ export function PWAInstallGuide({ onDismiss }: PWAInstallGuideProps) {
 
           <div className="flex items-center justify-between p-5 border-b border-gray-50">
             <div className="flex items-center gap-3">
-              <Image src="/icone.png" alt="Anfitrião Management" width={36} height={36} className="rounded-xl object-contain" />
+              <Image src="/icone.png" alt="Anfitrião Manage" width={36} height={36} className="rounded-xl object-contain" />
               <div>
                 <p className="font-bold text-gray-900 text-sm"
                    style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
-                  Anfitrião Management
+                  Anfitrião Manage
                 </p>
                 <p className="text-gray-400 text-xs">Instalar no Android</p>
               </div>
@@ -182,9 +182,9 @@ export function PWAInstallGuide({ onDismiss }: PWAInstallGuideProps) {
               </div>
             </div>
             <div className="flex flex-col items-center gap-3 py-4">
-              <Image src="/icone.png" alt="Anfitrião Management" width={56} height={56} className="object-contain rounded-xl" />
+              <Image src="/icone.png" alt="Anfitrião Manage" width={56} height={56} className="object-contain rounded-xl" />
               <div className="text-center">
-                <p className="font-semibold text-gray-900 text-sm">Anfitrião Management</p>
+                <p className="font-semibold text-gray-900 text-sm">Anfitrião Manage</p>
                 <p className="text-gray-400 text-xs mt-0.5">
                   {typeof window !== 'undefined' ? window.location.hostname : 'anfitriao-management.vercel.app'}
                 </p>
@@ -203,7 +203,7 @@ export function PWAInstallGuide({ onDismiss }: PWAInstallGuideProps) {
 
           <div className="flex items-center justify-between p-5 border-b border-gray-50">
             <div className="flex items-center gap-3">
-              <Image src="/icone.png" alt="Anfitrião Management" width={36} height={36} className="rounded-xl object-contain" />
+              <Image src="/icone.png" alt="Anfitrião Manage" width={36} height={36} className="rounded-xl object-contain" />
               <div>
                 <p className="font-bold text-gray-900 text-sm"
                    style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>

@@ -56,7 +56,7 @@ export default function SuportePage() {
           <div className="flex items-center gap-3">
             <Image src="/icone.png" alt="" width={40} height={40} className="rounded-full object-contain" />
             <div>
-              <p className="font-bold text-gray-900 text-sm">Suporte Anfitrião Management</p>
+              <p className="font-bold text-gray-900 text-sm">Suporte Anfitrião Manage</p>
               <div className="flex items-center gap-1.5">
                 <Circle size={6} strokeWidth={0} className="fill-green-500" />
                 <p className="text-gray-400 text-xs">Online agora</p>

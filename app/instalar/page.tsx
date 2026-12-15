@@ -22,7 +22,7 @@ export default function InstalarPage() {
           App já instalado!
         </h2>
         <p className="text-white/60 text-sm">
-          O Anfitrião Management já está na sua tela inicial.
+          O Anfitrião Manage já está na sua tela inicial.
         </p>
       </div>
     )
@@ -35,7 +35,7 @@ export default function InstalarPage() {
       <div className="flex-1 flex flex-col items-center justify-center px-6 pt-16 pb-8 text-center">
         <Image
           src="/logo.png"
-          alt="Anfitrião Management"
+          alt="Anfitrião Manage"
           width={1200}
           height={400}
           className="object-contain mb-8"
@@ -48,7 +48,7 @@ export default function InstalarPage() {
           Instale o app no seu celular
         </h1>
         <p className="text-white/60 text-sm leading-relaxed mb-8">
-          Acesse o Anfitrião Management direto pela tela inicial,
+          Acesse o Anfitrião Manage direto pela tela inicial,
           sem precisar abrir o navegador.
         </p>
 

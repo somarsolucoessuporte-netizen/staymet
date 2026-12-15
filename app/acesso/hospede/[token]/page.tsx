@@ -62,7 +62,7 @@ export default function HospedePage() {
       </div>
       <h2 className="font-bold text-gray-900 text-lg mb-2">Link inválido</h2>
       <p className="text-gray-400 text-sm">{error}</p>
-      <p className="text-gray-300 text-xs mt-6">Anfitrião Management — Gestão completa. Estadia perfeita.</p>
+      <p className="text-gray-300 text-xs mt-6">Anfitrião Manage — Gestão completa. Estadia perfeita.</p>
     </div>
   )
 
@@ -264,7 +264,7 @@ export default function HospedePage() {
         <div className="px-4 mt-8 text-center">
           <div className="flex items-center justify-center gap-1.5">
             <Image src="/icone.png" alt="" width={20} height={20} className="rounded-md object-contain" />
-            <span className="text-gray-400 text-xs font-semibold">Anfitrião Management</span>
+            <span className="text-gray-400 text-xs font-semibold">Anfitrião Manage</span>
           </div>
           <p className="text-gray-200 text-[10px] mt-0.5">Powered by Somar Soluções Digitais</p>
         </div>

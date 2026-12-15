@@ -25,17 +25,17 @@ const STEPS: { platform: string; exportSteps: string; importSteps: string }[] = 
   {
     platform: 'Airbnb',
     exportSteps: 'No app ou site: Anúncios → escolha o anúncio → Disponibilidade → "Conectar calendários" (ou "Sincronizar calendários") → "Exportar calendário" → copie o link e cole aqui em "Adicionar canal".',
-    importSteps: 'Na mesma tela, toque em "Importar calendário" (ou "Conectar a outro site"), cole o "Link do Staymet para colar nesta plataforma" do canal Airbnb e dê o nome "Staymet".',
+    importSteps: 'Na mesma tela, toque em "Importar calendário" (ou "Conectar a outro site"), cole o "Link do Anfitrião Manage para colar nesta plataforma" do canal Airbnb e dê o nome "Anfitrião Manage".',
   },
   {
     platform: 'Booking.com',
     exportSteps: 'Na Extranet: Tarifas e disponibilidade → Sincronizar calendários → escolha o tipo de quarto → "Exportar calendário" e copie o link.',
-    importSteps: 'Na mesma tela, "Adicionar conexão de calendário" → cole o link do Staymet do canal Booking → nomeie como "Staymet".',
+    importSteps: 'Na mesma tela, "Adicionar conexão de calendário" → cole o link do Anfitrião Manage do canal Booking → nomeie como "Anfitrião Manage".',
   },
   {
     platform: 'Vrbo',
     exportSteps: 'No painel do anúncio: Calendário → "Importar e exportar" → "Exportar calendário" e copie o link.',
-    importSteps: 'Na mesma tela, "Importar calendário" → cole o link do Staymet do canal Vrbo → nomeie como "Staymet".',
+    importSteps: 'Na mesma tela, "Importar calendário" → cole o link do Anfitrião Manage do canal Vrbo → nomeie como "Anfitrião Manage".',
   },
 ]
 
@@ -127,7 +127,7 @@ export default async function CanaisPage({
                 <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{c.lastError}</p>
               )}
               <div className="rounded-2xl bg-[#F8FAFC] p-3">
-                <p className="text-xs font-semibold text-[#475569]">Link do Staymet para colar no {meta.label}</p>
+                <p className="text-xs font-semibold text-[#475569]">Link do Anfitrião Manage para colar no {meta.label}</p>
                 <p className="mt-1 break-all font-mono text-[11px] text-[#64748B]">{link}</p>
                 <GuiaCopyButton
                   text={link}
@@ -146,7 +146,7 @@ export default async function CanaisPage({
 
       {/* LINK GERAL */}
       <section className="rounded-3xl bg-white p-4 ring-1 ring-black/5">
-        <p className="text-sm font-bold">Link geral do Staymet</p>
+        <p className="text-sm font-bold">Link geral do Anfitrião Manage</p>
         <p className="mt-0.5 text-xs text-[#64748B]">
           Para OLX ou outra plataforma que não está conectada aqui. Mostra todas as datas ocupadas, sem dados dos hóspedes.
         </p>
@@ -166,7 +166,7 @@ export default async function CanaisPage({
           <Info size={18} className="text-[#1A56DB]" /> Passo a passo
         </h2>
         <p className="pl-1 text-xs text-[#64748B]">
-          Em cada plataforma são dois passos: trazer o calendário dela para cá (exportar) e levar o do Staymet para lá (importar).
+          Em cada plataforma são dois passos: trazer o calendário dela para cá (exportar) e levar o do Anfitrião Manage para lá (importar).
         </p>
         {STEPS.map((s) => (
           <details key={s.platform} className="group rounded-2xl bg-white p-4 ring-1 ring-black/5">
@@ -175,8 +175,8 @@ export default async function CanaisPage({
               <CaretRight size={16} weight="bold" className="text-[#94A3B8] transition group-open:rotate-90" />
             </summary>
             <ol className="mt-3 space-y-2 text-xs leading-relaxed text-[#475569]">
-              <li><strong className="text-[#0F172A]">1. Trazer para o Staymet:</strong> {s.exportSteps}</li>
-              <li><strong className="text-[#0F172A]">2. Levar o Staymet para lá:</strong> {s.importSteps}</li>
+              <li><strong className="text-[#0F172A]">1. Trazer para o Anfitrião Manage:</strong> {s.exportSteps}</li>
+              <li><strong className="text-[#0F172A]">2. Levar o Anfitrião Manage para lá:</strong> {s.importSteps}</li>
             </ol>
           </details>
         ))}

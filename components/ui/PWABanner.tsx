@@ -40,7 +40,7 @@ export function PWABanner() {
       <div className="bg-[#0F172A] rounded-2xl p-4 flex items-center gap-3 shadow-2xl border border-white/5">
         <Image
           src="/icone.png"
-          alt="Anfitrião Management"
+          alt="Anfitrião Manage"
           width={40}
           height={40}
           className="object-contain flex-shrink-0 rounded-xl"

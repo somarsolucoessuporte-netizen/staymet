@@ -34,7 +34,7 @@ export function Logo({
     <div className="flex flex-col items-start">
       <Image
         src="/logo.png"
-        alt="Anfitrião Management"
+        alt="Anfitrião Manage"
         width={1200}
         height={400}
         priority

@@ -49,5 +49,5 @@ export async function saveAgendaRates(propertyId: string, form: FormData) {
       ? error.message : 'Falha ao salvar a tarifa. Tente novamente.'
   }
   refresh()
-  return 'Tarifas salvas no Staymet.'
+  return 'Tarifas salvas no Anfitrião Manage.'
 }

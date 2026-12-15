@@ -135,7 +135,7 @@ export default function PrestadorMagicPage() {
       <div className="px-5 pt-10 pb-6">
         <div className="flex items-center gap-2 mb-5">
           <Image src="/icone.png" alt="" width={28} height={28} className="rounded-lg object-contain shadow-md shadow-[#1A56DB]/30" />
-          <span className="text-white font-semibold" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>Anfitrião Management</span>
+          <span className="text-white font-semibold" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>Anfitrião Manage</span>
         </div>
         <p className="text-white/50 text-sm">Olá, {data?.prestadorName ? formatPersonName(data.prestadorName) : 'prestador'}!</p>
         <h1 className="text-white text-xl font-bold mt-0.5" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
