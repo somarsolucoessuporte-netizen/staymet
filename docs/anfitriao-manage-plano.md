@@ -96,3 +96,33 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
 - E-mails: o Anfitrião Manage não envia e-mail próprio; os e-mails de convite/recuperação são do Supabase Auth, cujos
   modelos ficam no painel do Supabase (sem acesso pela API daqui — ver "Ações humanas").
 - Reverter: `git revert <commit da Fase 1>`.
+
+---
+
+## FASE 2 — Município, feriados e eventos fixos
+
+- **Imóvel**: `city` (nome do município) e `state` (UF) foram reaproveitados; nova coluna `Property.ibgeCode`.
+  Formulários (admin e primeiro cadastro) usam `components/shared/MunicipioSelect.tsx` com a lista oficial do IBGE
+  via `GET /api/ibge/municipios/[uf]` (cache 30 dias). Cadastros antigos em texto livre continuam válidos: `lib/ufs.ts`
+  converte "Ceará"→"CE" na leitura (nenhum UPDATE em massa foi feito).
+- **Tabelas novas** (`prisma/migrations/add_datas_especiais.sql`, aplicada): `DataEspecial` (data, nome, tipo
+  NACIONAL|ESTADUAL|MUNICIPAL|EVENTO_FIXO|EVENTO_IA, uf, codigoIbge, multiplicadorSugerido, categoria, ano, fonte, link,
+  status, recorrente) e `MultiplicadorSazonal` (FERIADO 20, FERIADO_PROLONGADO 35, REVEILLON_CARNAVAL 60, EVENTO_GRANDE 50 — editáveis).
+- **Nacionais**: BrasilAPI `/api/feriados/v1/{ano}` gravados no banco uma vez por ano (`lib/datas-especiais/server.ts`).
+  2026 e 2027 já gravados (`scripts/datas-especiais-garantir.ts`). A rotina diária da Fase 4 garante o ano seguinte.
+- **Catálogo real do CE** (`lib/datas-especiais/catalogo.ts`, cada data com fonte/link):
+  Data Magna do Ceará 25/03 (estadual); Fortaleza (2304400): São José 19/03 (Lei 8.796/2003), N. Sra. da Assunção 15/08,
+  300 anos de Fortaleza 13/04/2026 (Lei 11.649/2026, só 2026); Jijoca de Jericoacoara (2307254): Santa Luzia 13/12
+  (Lei 535/2018), aniversário 06/03 (fonte: calendário iFeriados — conferir lei); eventos: Réveillon (30–31/12) e
+  Período de Carnaval (sexta a terça, calculado pela Páscoa).
+  **Cruz (2304251): nenhum feriado municipal confirmado em fonte pública** — pendência (cadastrar pela tela quando a prefeitura confirmar).
+  Observação: 19/03 é feriado municipal de Fortaleza, não estadual (no Estado é ponto facultativo).
+- **Feriado prolongado** (`lib/datas-especiais/calendario.ts`): bloco de folga = feriado + fins de semana + outros feriados +
+  uma emenda (um dia útil isolado). Bloco ≥ 3 dias = prolongado. Noites afetadas = da véspera até a última noite antes do retorno.
+- **Tela**: Admin › Feriados e eventos (`/admin/datas-especiais`): filtro por ano/UF/município, prévia dos próximos 120 dias,
+  importar ano pela BrasilAPI, cadastrar feriado/evento (fonte obrigatória, "repete todo ano"), desativar/reativar (nada é apagado)
+  e editar os percentuais padrão.
+- Ajuste de dados feito nesta fase: o primeiro seed gravou o evento "Carnaval" com o mesmo nome do feriado nacional (colisão na
+  chave única, a terça ficava de fora); as 6 linhas de evento criadas minutos antes pelo próprio seed foram removidas e o evento
+  passou a se chamar "Período de Carnaval". Nenhum dado de cliente foi tocado.
+- Reverter: `git revert`; as tabelas novas podem ficar (não são lidas por mais nada).

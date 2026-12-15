@@ -80,6 +80,7 @@ export default async function AdminDashboard({ params }: { params: Promise<{ loc
     { icon: Building2,   title: 'Gestão de Imóveis',   desc: 'Visualizar todos os imóveis e seus status.',      href: `/${locale}/admin/imoveis`,    iconCls: 'bg-emerald-50 text-emerald-600' },
     { icon: MessageSquareWarning, title: 'Ocorrências e sugestões', desc: 'Problemas da operação e a caixinha dos hóspedes.', href: `/${locale}/admin/ocorrencias`, iconCls: 'bg-red-50 text-red-600' },
     { icon: CalendarDays, title: 'Agenda e canais',    desc: 'Calendário único com Airbnb, Booking, Vrbo e diretas.', href: `/${locale}/anfitriao/agenda`, iconCls: 'bg-sky-50 text-sky-600' },
+    { icon: CalendarDays, title: 'Feriados e eventos', desc: 'Datas especiais por município e aumento sugerido de tarifa.', href: `/${locale}/admin/datas-especiais`, iconCls: 'bg-emerald-50 text-emerald-700' },
     { icon: AlertCircle, title: 'Vistorias Pendentes', desc: 'Validar vistorias digitais de entrada/saída.',    href: `/${locale}/admin/vistorias`,  iconCls: 'bg-orange-50 text-orange-600' },
     // Página ainda não existe: fica desabilitado até ser criada
     { icon: BarChart3,   title: 'Relatórios',          desc: 'Relatórios de ocupação, receita e performance.',  href: null,                          iconCls: 'bg-purple-50 text-purple-600' },
@@ -103,7 +104,7 @@ export default async function AdminDashboard({ params }: { params: Promise<{ loc
             <Image src="/icone.png" alt="" width={34} height={34} className="rounded-lg object-contain" priority />
             <div className="leading-none">
               <p className="text-base font-extrabold tracking-tight">Anfitrião</p>
-              <p className="mt-0.5 text-[0.5rem] font-semibold tracking-[0.35em] text-white/60">MANAGEMENT</p>
+              <p className="mt-0.5 text-[0.5rem] font-semibold tracking-[0.35em] text-white/60">MANAGE</p>
             </div>
           </div>
           <h1 className="mt-7 text-2xl font-extrabold">Olá, {firstName}</h1>

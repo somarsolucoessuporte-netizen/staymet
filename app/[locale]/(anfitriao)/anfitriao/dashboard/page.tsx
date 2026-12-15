@@ -73,7 +73,7 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
           <Image src="/icone.png" alt="" width={32} height={32} className="rounded-lg object-contain" priority />
           <div className="leading-none">
             <p className="text-base font-extrabold tracking-tight">Anfitrião</p>
-            <p className="mt-0.5 text-[0.5rem] font-semibold tracking-[0.35em] text-white/60">MANAGEMENT</p>
+            <p className="mt-0.5 text-[0.5rem] font-semibold tracking-[0.35em] text-white/60">MANAGE</p>
           </div>
         </div>
         <h1 className="mt-6 text-2xl font-extrabold">Olá, {firstName}</h1>

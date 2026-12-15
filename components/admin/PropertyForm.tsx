@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/client'
 import { createProperty, updateProperty, createCoverUploadUrl, type PropertyInput } from '@/lib/actions/imoveis'
 import { PROPERTY_TYPES, COVER_BUCKET, COVER_MAX_BYTES, COVER_MIME_TYPES } from '@/lib/property-types'
 import { DELIVERY_PLACEHOLDER } from '@/lib/guia'
+import { MunicipioSelect } from '@/components/shared/MunicipioSelect'
 
 export type PropertyFormValues = {
   name: string
@@ -23,6 +24,7 @@ export type PropertyFormValues = {
   address: string
   city: string
   state: string
+  ibgeCode?: string | null
   zipCode: string | null
   coverImageUrl: string | null
   checkInTime: string
@@ -104,6 +106,7 @@ export function PropertyForm({
       address: get('address'),
       city: get('city'),
       state: get('state'),
+      ibgeCode: get('ibgeCode'),
       zipCode: get('zipCode'),
       coverImageUrl: coverUrl,
       checkInTime: get('checkInTime'),
@@ -167,14 +170,13 @@ export function PropertyForm({
         <Field label="Endereço*" htmlFor="address">
           <Input id="address" name="address" required defaultValue={initial?.address} />
         </Field>
-        <div className="grid grid-cols-[1fr_5.5rem] gap-3">
-          <Field label="Cidade*" htmlFor="city">
-            <Input id="city" name="city" required defaultValue={initial?.city} />
-          </Field>
-          <Field label="Estado*" htmlFor="state">
-            <Input id="state" name="state" required maxLength={40} placeholder="CE" defaultValue={initial?.state} />
-          </Field>
-        </div>
+        <MunicipioSelect
+          defaultState={initial?.state}
+          defaultCity={initial?.city}
+          defaultIbge={initial?.ibgeCode}
+          className={`mt-1.5 ${selectClass}`}
+          labelClassName="block text-sm font-medium"
+        />
         <Field label="CEP" htmlFor="zipCode">
           <Input id="zipCode" name="zipCode" inputMode="numeric" defaultValue={initial?.zipCode ?? ''} />
         </Field>

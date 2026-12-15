@@ -99,57 +99,58 @@ model User {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  ownedProperties   Property[]     @relation("PropertyOwner")
-  managedProperties PropertyUser[]
-  tasks             Task[]         @relation("TaskAssignee")
-  createdTasks      Task[]         @relation("TaskCreator")
-  requests          GuestRequest[]
+  ownedProperties     Property[]        @relation("PropertyOwner")
+  managedProperties   PropertyUser[]
+  tasks               Task[]            @relation("TaskAssignee")
+  createdTasks        Task[]            @relation("TaskCreator")
+  requests            GuestRequest[]
   occurrences         Occurrence[]      @relation("OccurrenceReporter")
   assignedOccurrences Occurrence[]      @relation("OccurrenceAssignee")
   occurrenceEvents    OccurrenceEvent[]
-  notifications     Notification[]
-  checkIns          Reservation[]  @relation("CheckedInBy")
-  checkOuts         Reservation[]  @relation("CheckedOutBy")
-  createdMagicLinks MagicLink[]    @relation("MagicLinkCreator")
-  createdExpenses   Expense[]      @relation("ExpenseCreator")
-  createdBookings   Booking[]      @relation("BookingCreator")
+  notifications       Notification[]
+  checkIns            Reservation[]     @relation("CheckedInBy")
+  checkOuts           Reservation[]     @relation("CheckedOutBy")
+  createdMagicLinks   MagicLink[]       @relation("MagicLinkCreator")
+  createdExpenses     Expense[]         @relation("ExpenseCreator")
+  createdBookings     Booking[]         @relation("BookingCreator")
 }
 
 model Property {
-  id            String       @id @default(cuid())
-  name          String
-  description   String?
-  type          PropertyType
-  address       String
-  city          String
-  state         String
-  zipCode       String?
-  country       String       @default("Brasil")
-  coverImageUrl String?
-  wifiName      String?
-  wifiPassword  String?
-  checkInTime   String       @default("14:00")
-  checkOutTime  String       @default("11:00")
-  maxGuests     Int          @default(4)
-  rules         String?
+  id                   String       @id @default(cuid())
+  name                 String
+  description          String?
+  type                 PropertyType
+  address              String
+  city                 String
+  state                String
+  zipCode              String?
+  country              String       @default("Brasil")
+  coverImageUrl        String?
+  wifiName             String?
+  wifiPassword         String?
+  checkInTime          String       @default("14:00")
+  checkOutTime         String       @default("11:00")
+  maxGuests            Int          @default(4)
+  rules                String?
   deliveryInstructions String? // instruções para entregadores (como chegar, referência, etc.)
-  slug                 String?  @unique // link amigável do guia: /g/<slug>
-  locationUrl          String?  // link do Google Maps da casa
-  latitude             Float?   // ponto exato da casa (marcado pelo anfitrião)
+  slug                 String?      @unique // link amigável do guia: /g/<slug>
+  locationUrl          String? // link do Google Maps da casa
+  latitude             Float? // ponto exato da casa (marcado pelo anfitrião)
   longitude            Float?
-  suggestionsEnabled   Boolean  @default(true) // mostra a caixinha de sugestões no guia
-  icalToken            String?  @unique // token secreto dos links .ics de exportação (Canais)
-  active        Boolean      @default(true)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  suggestionsEnabled   Boolean      @default(true) // mostra a caixinha de sugestões no guia
+  icalToken            String?      @unique // token secreto dos links .ics de exportação (Canais)
+  ibgeCode             String? // código IBGE do município (city = nome, state = UF)
+  active               Boolean      @default(true)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
   // MODELO FINANCEIRO
-  financeModel      String   @default("HIBRIDO")  // COMISSAO | MENSALIDADE | HIBRIDO
-  commissionRate    Decimal? @db.Decimal(5, 2)    // % sobre reservas
-  monthlyFee        Decimal? @db.Decimal(10, 2)   // taxa mensal R$
-  directCommission  Decimal? @db.Decimal(5, 2)    // % em locações diretas
-  paymentDay        Int      @default(10)          // dia do repasse
-  financeNotes      String?
+  financeModel     String   @default("HIBRIDO") // COMISSAO | MENSALIDADE | HIBRIDO
+  commissionRate   Decimal? @db.Decimal(5, 2) // % sobre reservas
+  monthlyFee       Decimal? @db.Decimal(10, 2) // taxa mensal R$
+  directCommission Decimal? @db.Decimal(5, 2) // % em locações diretas
+  paymentDay       Int      @default(10) // dia do repasse
+  financeNotes     String?
 
   ownerId      String
   owner        User              @relation("PropertyOwner", fields: [ownerId], references: [id])
@@ -200,28 +201,28 @@ model PropertyUser {
 }
 
 model Reservation {
-  id             String            @id @default(cuid())
-  guestName      String
-  guestEmail     String?
-  guestPhone     String?
-  guestCount     Int               @default(1)
-  checkIn        DateTime
-  checkOut       DateTime
-  status         ReservationStatus @default(CONFIRMADA)
-  totalAmount    Decimal?          @db.Decimal(10, 2)
-  platform       String?
-  platformCode   String?
-  notes          String?
-  accessCode     String?           @unique @default(cuid())
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id           String            @id @default(cuid())
+  guestName    String
+  guestEmail   String?
+  guestPhone   String?
+  guestCount   Int               @default(1)
+  checkIn      DateTime
+  checkOut     DateTime
+  status       ReservationStatus @default(CONFIRMADA)
+  totalAmount  Decimal?          @db.Decimal(10, 2)
+  platform     String?
+  platformCode String?
+  notes        String?
+  accessCode   String?           @unique @default(cuid())
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
 
   propertyId     String
-  property       Property     @relation(fields: [propertyId], references: [id])
+  property       Property @relation(fields: [propertyId], references: [id])
   checkedInById  String?
-  checkedInBy    User?        @relation("CheckedInBy", fields: [checkedInById], references: [id])
+  checkedInBy    User?    @relation("CheckedInBy", fields: [checkedInById], references: [id])
   checkedOutById String?
-  checkedOutBy   User?        @relation("CheckedOutBy", fields: [checkedOutById], references: [id])
+  checkedOutBy   User?    @relation("CheckedOutBy", fields: [checkedOutById], references: [id])
 
   tasks       Task[]
   requests    GuestRequest[]
@@ -299,14 +300,14 @@ model Occurrence {
 
 /// Linha do tempo da ocorrência: toda ação grava um evento (quem, de→para, quando)
 model OccurrenceEvent {
-  id           String   @id @default(cuid())
+  id         String   @id @default(cuid())
   // CRIADA | STATUS | PRIORIDADE | ATRIBUIDA | COMENTARIO | RESOLVIDA | ARQUIVADA | REABERTA | EDITADA | CONVERTIDA
-  type         String
-  fromValue    String?
-  toValue      String?
-  message      String?
-  actorLabel   String
-  createdAt    DateTime @default(now())
+  type       String
+  fromValue  String?
+  toValue    String?
+  message    String?
+  actorLabel String
+  createdAt  DateTime @default(now())
 
   occurrenceId String
   occurrence   Occurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
@@ -332,14 +333,14 @@ model Inspection {
 }
 
 model InventoryItem {
-  id         String   @id @default(cuid())
-  name       String
-  quantity   Int      @default(1)
-  condition  String   @default("BOM")
-  photoUrl   String?
-  notes      String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id        String   @id @default(cuid())
+  name      String
+  quantity  Int      @default(1)
+  condition String   @default("BOM")
+  photoUrl  String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   propertyId String
   property   Property @relation(fields: [propertyId], references: [id])
@@ -361,19 +362,19 @@ model GuestRequest {
 }
 
 model Partner {
-  id          String   @id @default(cuid())
-  name        String
-  category    String
-  phone       String?
-  email       String?
-  description String?
-  logoUrl     String?
-  whatsappUrl String?  // ex: https://wa.me/5585999887766
-  externalUrl String?  // Google Maps, site, rota
-  sortOrder   Int      @default(0) // ordem no painel e na tela do hóspede
+  id           String   @id @default(cuid())
+  name         String
+  category     String
+  phone        String?
+  email        String?
+  description  String?
+  logoUrl      String?
+  whatsappUrl  String? // ex: https://wa.me/5585999887766
+  externalUrl  String? // Google Maps, site, rota
+  sortOrder    Int      @default(0) // ordem no painel e na tela do hóspede
   deliveryNote String? // instrução de entrega específica deste estabelecimento (senão usa a da casa)
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now())
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
 
   properties  PropertyPartner[]
   guideEvents GuideEvent[]
@@ -389,33 +390,33 @@ model PropertyPartner {
 }
 
 model MagicLink {
-  id             String    @id @default(cuid())
-  token          String    @unique @default(cuid())
-  type           String
-  expiresAt      DateTime
-  usedAt         DateTime?
-  revokedAt      DateTime?
-  active         Boolean   @default(true)
+  id        String    @id @default(cuid())
+  token     String    @unique @default(cuid())
+  type      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  active    Boolean   @default(true)
 
   taskId         String?
-  task           Task?        @relation(fields: [taskId], references: [id])
+  task           Task?   @relation(fields: [taskId], references: [id])
   prestadorName  String?
   prestadorPhone String?
 
-  reservationId  String?
-  reservation    Reservation? @relation(fields: [reservationId], references: [id])
-  guestName      String?
+  reservationId String?
+  reservation   Reservation? @relation(fields: [reservationId], references: [id])
+  guestName     String?
 
-  createdById    String
-  createdBy      User         @relation("MagicLinkCreator", fields: [createdById], references: [id])
-  createdAt      DateTime     @default(now())
+  createdById String
+  createdBy   User     @relation("MagicLinkCreator", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
 }
 
 model Expense {
   id          String    @id @default(cuid())
   description String
   amount      Decimal   @db.Decimal(10, 2)
-  category    String    // LIMPEZA | MANUTENCAO | MATERIAL | OUTRO
+  category    String // LIMPEZA | MANUTENCAO | MATERIAL | OUTRO
   date        DateTime
   receiptUrl  String?
   approvedBy  String?
@@ -423,10 +424,10 @@ model Expense {
   notes       String?
   createdAt   DateTime  @default(now())
 
-  propertyId   String
-  property     Property @relation(fields: [propertyId], references: [id])
-  createdById  String
-  createdBy    User     @relation("ExpenseCreator", fields: [createdById], references: [id])
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id])
+  createdById String
+  createdBy   User     @relation("ExpenseCreator", fields: [createdById], references: [id])
 }
 
 model OwnerStatement {
@@ -514,8 +515,8 @@ model Booking {
 model GuideEvent {
   id            String   @id @default(cuid())
   cardKey       String
-  action        String   // abrir_guia | abrir_card | whatsapp | ligar | link | waze | google_maps | copiar
-  bookingSource String?  // origem da reserva em andamento no dia (Agenda)
+  action        String // abrir_guia | abrir_card | whatsapp | ligar | link | waze | google_maps | copiar
+  bookingSource String? // origem da reserva em andamento no dia (Agenda)
   createdAt     DateTime @default(now())
 
   propertyId String
@@ -525,4 +526,48 @@ model GuideEvent {
 
   @@index([propertyId, createdAt])
   @@index([partnerId, createdAt])
+}
+
+// ─── Feriados, eventos e tarifa sazonal (Anfitrião Manage) ───
+
+enum TipoDataEspecial {
+  NACIONAL
+  ESTADUAL
+  MUNICIPAL
+  EVENTO_FIXO
+  EVENTO_IA
+}
+
+/// Uma linha por dia. uf = "" vale para o Brasil; codigoIbge = "" vale para o estado inteiro.
+model DataEspecial {
+  id                    String           @id @default(cuid())
+  data                  DateTime         @db.Date
+  nome                  String
+  tipo                  TipoDataEspecial
+  uf                    String           @default("")
+  codigoIbge            String           @default("")
+  // percentual sugerido (ex.: 60 = +60%); null = usa o padrão da categoria (MultiplicadorSazonal)
+  multiplicadorSugerido Decimal?         @db.Decimal(6, 2)
+  // FERIADO | REVEILLON_CARNAVAL | EVENTO_GRANDE (chave do padrão)
+  categoria             String           @default("FERIADO")
+  ano                   Int
+  fonte                 String
+  link                  String?
+  // ATIVO | PENDENTE_REVISAO (eventos da IA até o anfitrião confirmar) | DESCARTADO
+  status                String           @default("ATIVO")
+  // datas de dia/mês fixo que se repetem todo ano (cadastro manual)
+  recorrente            Boolean          @default(false)
+  createdAt             DateTime         @default(now())
+
+  @@unique([data, nome, uf, codigoIbge])
+  @@index([data])
+  @@index([uf, codigoIbge])
+}
+
+/// Percentuais padrão editáveis: FERIADO, FERIADO_PROLONGADO, REVEILLON_CARNAVAL, EVENTO_GRANDE
+model MultiplicadorSazonal {
+  chave      String   @id
+  rotulo     String
+  percentual Decimal  @db.Decimal(6, 2)
+  updatedAt  DateTime @default(now()) @updatedAt
 }

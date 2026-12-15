@@ -12,7 +12,7 @@ export default async function EditarImovelPage({ params }: { params: Promise<{ l
     where: { id },
     select: {
       name: true, description: true, type: true, ownerId: true, maxGuests: true, active: true,
-      address: true, city: true, state: true, zipCode: true, coverImageUrl: true,
+      address: true, city: true, state: true, ibgeCode: true, zipCode: true, coverImageUrl: true,
       checkInTime: true, checkOutTime: true, rules: true,
       wifiName: true, wifiPassword: true, deliveryInstructions: true,
     },

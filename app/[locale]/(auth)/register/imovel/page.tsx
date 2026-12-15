@@ -4,6 +4,7 @@ import { getAuthUser } from '@/lib/supabase/server'
 import { getLoginProfile } from '@/lib/login-profile'
 import { canRegisterWithGoogle, registerFirstProperty } from '@/lib/first-property'
 import { PROPERTY_TYPES } from '@/lib/property-types'
+import { MunicipioSelect } from '@/components/shared/MunicipioSelect'
 import { getRoleDashboard } from '@/lib/utils'
 
 export default async function FirstPropertyPage({ params, searchParams }: {
@@ -31,11 +32,12 @@ export default async function FirstPropertyPage({ params, searchParams }: {
 
   return <AuthCard title="Cadastre seu primeiro imóvel" subtitle={user.email}>
     <form action={save} className="space-y-4">
-      {(['name', 'address', 'city', 'state'] as const).map((field, i) =>
+      {(['name', 'address'] as const).map((field, i) =>
         <label key={field} className="block text-sm font-medium">
-          {['Nome do imóvel', 'Endereço', 'Cidade', 'Estado'][i]}
-          <input name={field} required maxLength={field === 'state' ? 40 : 120} className={`block w-full border px-3 ${authInputClass}`} />
+          {['Nome do imóvel', 'Endereço'][i]}
+          <input name={field} required maxLength={120} className={`block w-full border px-3 ${authInputClass}`} />
         </label>)}
+      <MunicipioSelect className={`block w-full border px-3 ${authInputClass}`} />
       <label className="block text-sm font-medium">Tipo de imóvel
         <select name="type" className={`block w-full border px-3 ${authInputClass}`}>
           {PROPERTY_TYPES.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}

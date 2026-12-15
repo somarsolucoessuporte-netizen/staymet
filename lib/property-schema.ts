@@ -19,6 +19,7 @@ export const propertySchema = z.object({
   city: z.string().trim().min(1, 'Informe a cidade.'),
   state: z.string().trim().min(1, 'Informe o estado.').max(40),
   zipCode: optionalText,
+  ibgeCode: optionalText.refine((v) => v === null || /^\d{7}$/.test(v), 'Município inválido (código IBGE).'),
   coverImageUrl: optionalText.refine(
     (v) => v === null || /^https?:\/\//i.test(v),
     'A foto de capa precisa ser um link http(s).',
@@ -34,5 +35,5 @@ export const propertySchema = z.object({
 export type PropertyInput = z.input<typeof propertySchema>
 
 export const firstPropertySchema = propertySchema.pick({
-  name: true, type: true, address: true, city: true, state: true, maxGuests: true,
+  name: true, type: true, address: true, city: true, state: true, ibgeCode: true, maxGuests: true,
 })
