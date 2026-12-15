@@ -166,3 +166,18 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
   gerou 13 alertas reais para os 2 imóveis com diária base.
 - **Desligar**: `TARIFA_SAZONAL_DESLIGADO=1` na Vercel (a rota responde sem fazer nada) ou
   `SELECT cron.unschedule('anfitriao-tarifa-sazonal');` no banco.
+
+---
+
+## FASE 5 — IA de eventos especiais (estrutura, DESLIGADA)
+
+- `lib/eventos-ia/servico.ts`: interface `FonteBuscaEventos.buscar({uf, codigoIbge, municipio, de, ate})`, implementação atual
+  `SemFonteDeEventos` (devolve vazio, não chama nada), `gravarCandidatos` (recusa evento sem **fonte e link**; grava como
+  `EVENTO_IA` com `status = PENDENTE_REVISAO`, que não gera alerta) e `buscarEventosIA` (sai na hora se a flag estiver desligada).
+- Rota `POST /api/cron/eventos-ia` (Bearer `CRON_SECRET`). **Nenhum job agendado** chama esta rota.
+- Revisão: cartão "Evento encontrado" no dashboard do anfitrião (Confirmar → `ATIVO`, passa a gerar alerta; Descartar → `DESCARTADO`),
+  autorizado só para quem gerencia imóvel no município; no Admin › Feriados e eventos, botão "Confirmar".
+- **Flag**: `EVENTOS_IA_ATIVO=false` (ausente = desligado). **Nenhuma chamada foi executada.**
+- **Para ligar (ações humanas)**: (1) escolher a fonte de busca (ex.: API de eventos/ingressos ou busca web com IA) e criar a
+  implementação de `FonteBuscaEventos` com `EVENTOS_IA_FONTE`; (2) autorizar o custo por busca; (3) agendar o job
+  (`cron.schedule('anfitriao-eventos-ia', '0 10 * * 1', ...)` no mesmo padrão do `add_cron_tarifa_sazonal.sql`); (4) `EVENTOS_IA_ATIVO=true`.

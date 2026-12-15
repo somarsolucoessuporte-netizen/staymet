@@ -98,7 +98,7 @@ export function ImportarAnoButton({ ano }: { ano: number }) {
   )
 }
 
-export function AlternarDataButton({ id, ativo }: { id: string; ativo: boolean }) {
+export function AlternarDataButton({ id, ativo, pendente }: { id: string; ativo: boolean; pendente?: boolean }) {
   const { busy, run } = useAction()
   return (
     <button
@@ -107,7 +107,7 @@ export function AlternarDataButton({ id, ativo }: { id: string; ativo: boolean }
       onClick={() => run(() => alternarDataEspecial(id, !ativo))}
       className={`rounded-lg px-2 py-1 text-xs font-semibold ${ativo ? 'bg-gray-100 text-gray-700' : 'bg-emerald-50 text-emerald-700'}`}
     >
-      {ativo ? 'Desativar' : 'Reativar'}
+      {ativo ? 'Desativar' : pendente ? 'Confirmar' : 'Reativar'}
     </button>
   )
 }

@@ -116,7 +116,7 @@ export default async function DatasEspeciaisPage({
                       {r.link ? <a href={r.link} target="_blank" rel="noopener noreferrer" className="text-[#1A56DB] underline">{r.fonte}</a> : r.fonte}
                     </span>
                   </span>
-                  <AlternarDataButton id={r.id} ativo={ativo} />
+                  <AlternarDataButton id={r.id} ativo={ativo} pendente={r.status === 'PENDENTE_REVISAO'} />
                 </div>
               )
             })}

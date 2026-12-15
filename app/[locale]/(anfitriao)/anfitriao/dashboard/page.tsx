@@ -14,6 +14,9 @@ import { ConflictCard } from '@/components/agenda/ConflictCard'
 import { formatFirstName } from '@/lib/utils'
 import { AlertasTarifa } from '@/components/agenda/AlertasTarifa'
 import { alertasAbertos } from '@/lib/alertas-tarifa'
+import { eventosPendentes } from '@/lib/eventos-ia/servico'
+import { EventosIaRevisao } from '@/components/anfitriao/EventosIaRevisao'
+import { prisma } from '@/lib/prisma'
 
 // Check-ins/check-outs vêm da Agenda (canais iCal + reservas diretas).
 // O painel também mostra guia do hóspede, sugestões, ocorrências e conflitos de datas.
@@ -43,12 +46,15 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
 
   const properties = await getAnfitriaoProperties(dbUser)
   const propertyIds = properties.map((p) => p.id)
-  const [summary, origin, conflicts, moves, alertas] = await Promise.all([
+  const [summary, origin, conflicts, moves, alertas, pendentes] = await Promise.all([
     getOccurrenceSummary(dbUser),
     getRequestOrigin(),
     getConflicts(propertyIds),
     getUpcomingMovements(propertyIds, 0),
     alertasAbertos(propertyIds, 5),
+    prisma.property
+      .findMany({ where: { id: { in: propertyIds } }, select: { ibgeCode: true, city: true } })
+      .then(eventosPendentes),
   ])
   const todayIso = todayISO()
   const checkinsToday = moves.filter((m) => m.kind === 'checkin' && m.date === todayIso).length
@@ -147,6 +153,7 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
             <AlertTriangle size={18} className="text-[#1A56DB]" /> Precisa da sua atenção
           </h2>
           <AlertasTarifa alertas={alertas} agendaHref={agendaHref} showProperty={properties.length > 1} />
+          <EventosIaRevisao eventos={pendentes} />
 
           {conflicts.length > 0 && (
             <div className="mb-3 space-y-2">
