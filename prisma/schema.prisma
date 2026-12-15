@@ -114,6 +114,7 @@ model User {
   createdExpenses     Expense[]         @relation("ExpenseCreator")
   createdBookings     Booking[]         @relation("BookingCreator")
   IntegracaoHub       IntegracaoHub[]
+  imoveisLimpeza      ImovelWhatsapp[]  @relation("PrestadorLimpeza")
 }
 
 model Property {
@@ -496,19 +497,24 @@ model CalendarChannel {
 
 /// Ocupação do calendário: reservas dos canais, diretas e bloqueios. endDate = dia do check-out (exclusivo)
 model Booking {
-  id           String        @id @default(cuid())
-  source       BookingSource
-  externalUid  String?
-  startDate    DateTime      @db.Date
-  endDate      DateTime      @db.Date
-  status       BookingStatus @default(CONFIRMADA)
-  guestName    String?
-  guestContact String?
-  guestsCount  Int?
-  amount       Decimal?      @db.Decimal(10, 2)
-  notes        String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  source            BookingSource
+  externalUid       String?
+  startDate         DateTime      @db.Date
+  endDate           DateTime      @db.Date
+  status            BookingStatus @default(CONFIRMADA)
+  guestName         String?
+  guestContact      String?
+  guestsCount       Int?
+  horarioChegada    String?
+  placaVeiculo      String?
+  /// [{ nome, documentoTipo, documentoNumero, nascimento, nacionalidade }] — preparado para a FNRH
+  acompanhantes     Json          @default("[]")
+  fichaAtualizadaEm DateTime?
+  amount            Decimal?      @db.Decimal(10, 2)
+  notes             String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   propertyId  String
   property    Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
@@ -650,6 +656,9 @@ model ImovelWhatsapp {
   pixChave           String?
   pixTitular         String?
   pixCidade          String?
+  avisoLimpezaAtivo  Boolean   @default(false)
+  prestadorLimpezaId String?
+  prestadorLimpeza   User?     @relation("PrestadorLimpeza", fields: [prestadorLimpezaId], references: [id], onDelete: SetNull)
   updatedAt          DateTime  @default(now()) @updatedAt
 
   property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)

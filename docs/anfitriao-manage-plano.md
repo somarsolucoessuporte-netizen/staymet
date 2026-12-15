@@ -280,3 +280,24 @@ Custo: cada modelo enviado é cobrado pela Meta por conversa iniciada (categoria
   entregue quando o hóspede volta a falar).
 - **Flags**: `ImovelWhatsapp.reservaDiretaAtiva` (padrão false, por imóvel) + todas as travas do agente (Fase 6).
 - Migração `add_reserva_direta.sql` (aplicada; só acrescenta).
+
+---
+
+## FASE 9 — Operação via WhatsApp (PARCIAL — execução interrompida por limite de uso)
+
+Feito (migração `add_operacao_whatsapp.sql`, aplicada, só acrescenta):
+- `ImovelWhatsapp.avisoLimpezaAtivo` (padrão false) + `prestadorLimpezaId` (prestador de limpeza vinculado).
+- Ficha do hóspede em `Booking`: `horarioChegada`, `placaVeiculo`, `acompanhantes` (JSON preparado para FNRH:
+  nome, documentoTipo, documentoNumero, nascimento, nacionalidade), `fichaAtualizadaEm`.
+- Modelo `am_aviso_limpeza` (pt_BR, RASCUNHO) em `ModeloMensagem`.
+- Detecção de insatisfação → alerta imediato no painel + handoff: já entregue na Fase 6 (marcador INSATISFACAO).
+- Relatos do hóspede pelo WhatsApp → ocorrência: já entregue na Fase 6 (`POST /ocorrencias`, marcador OCORRENCIA).
+
+Pendente (código ainda não escrito):
+- Etapa `AVISO_LIMPEZA` na rota `/jornada` (dia do check-out, telefone do prestador) e tela para escolher o prestador e ligar o aviso.
+- Identificar contato do prestador (`/contato?telefone=`) no Hub e registrar relatos/fotos como ocorrência origem PRESTADOR
+  (passar `mediaUrl` do pipeline para `processAnfitriaoReply` e anexar em `fotos`).
+- Marcadores de ficha (chegada/placa/acompanhantes) no agente + rota `/ficha` + exibição ao dono.
+- Pular o pedido de avaliação (POS_CHECKOUT) quando houver alerta de insatisfação aberto do mesmo hóspede.
+
+## FASE 10 — Documentação final: PENDENTE (lista consolidada de chaves, ações humanas, flags e reversão).
