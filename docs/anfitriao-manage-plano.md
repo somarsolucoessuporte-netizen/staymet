@@ -181,3 +181,44 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
 - **Para ligar (ações humanas)**: (1) escolher a fonte de busca (ex.: API de eventos/ingressos ou busca web com IA) e criar a
   implementação de `FonteBuscaEventos` com `EVENTOS_IA_FONTE`; (2) autorizar o custo por busca; (3) agendar o job
   (`cron.schedule('anfitriao-eventos-ia', '0 10 * * 1', ...)` no mesmo padrão do `add_cron_tarifa_sazonal.sql`); (4) `EVENTOS_IA_ATIVO=true`.
+
+---
+
+## FASE 6 — Integração com o Hub (WhatsApp Meta + agente)
+
+### No Anfitrião Manage (commit aaee783)
+- **Token por conta**: tela `/anfitriao/whatsapp` › "Gerar token para o Somar Hub" (mostrado uma vez; só o SHA-256 fica em
+  `IntegracaoHub`; até 3 ativos; "Revogar" corta na hora). Escopo = imóveis que o dono do token gerencia (regra da Agenda).
+- **API** `/api/integracao/hub/*` (Bearer `amh_…`, limite 120 req/min por token, fora do proxy de login):
+
+| Rota | Uso |
+|---|---|
+| `GET /imoveis` | imóveis da conta + `agenteAtivo` |
+| `GET /imoveis/:id` | dados do imóvel e do guia (endereço, mapa, horários, regras, Wi-Fi, parceiros, links do guia e de avaliação) |
+| `GET /reserva-ativa?telefone=` | reserva em andamento/próxima (−7/+2 dias) casando o telefone do hóspede (`Booking.guestContact`, com/sem 55 e 9º dígito) |
+| `GET /disponibilidade?propertyId&checkin&checkout` | ocupação multicanal + tarifa por noite (TarifaDia ou base) e total |
+| `POST /ocorrencias` | relato do hóspede/prestador vira `Occurrence` (com fotos por URL) |
+| `POST /sugestoes` | sugestão ou avaliação 1–5 (caixinha de sugestões) |
+| `POST /alertas` | HANDOFF / RECLAMACAO / INSATISFACAO → `AlertaAtendimento` (painel) |
+| `POST /status` | o Hub informa número e status da conexão |
+
+  Com o agente **desligado** no imóvel, as rotas de dados devolvem 403 para ele (o agente não enxerga o imóvel).
+- **Tabelas novas** (`add_integracao_hub.sql`, aplicada): `IntegracaoHub`, `ImovelWhatsapp` (agenteAtivo padrão **false**,
+  status da conexão), `AlertaAtendimento`.
+- **Tela WhatsApp** (link no dashboard): status da conexão, liga/desliga do agente por imóvel, alertas do atendimento com
+  "Marcar como visto", vínculo com o Hub. Dashboard mostra cartão vermelho quando há conversa esperando o dono.
+
+### No Somar Hub (commit 05e676d em `central_somar`, tudo aditivo)
+- `anfitriao_links` (migração 210, aplicada pela Management API): vínculo tenant ↔ conta, token cifrado.
+- Agente "Anfitrião": ganchos opcionais `getAnfitriaoPrompt`/`processAnfitriaoReply` no pipeline (mesmo padrão do S.Shop).
+  A resposta passa pelo `aiRespond` existente → **rodízio Groq → Gemini → OpenAI e travas de custo do tenant** sem mudança.
+- Regras do agente (prompt em `packages/shared/src/anfitriao-agent.ts`): responder **só com dados cadastrados**; **idioma do
+  hóspede**; não souber / reclamação / insatisfação → marcador → `AlertaAtendimento` no painel + **handoff** pelo mecanismo do
+  Hub (IA pausada na conversa, nota interna, aviso à equipe). Disponibilidade e preço são escritos pelo servidor com os dados
+  reais (a IA nunca informa valor).
+- **Conexão do número**: reaproveita o fluxo existente (Configurações › WhatsApp, Embedded Signup). A tela `/settings/anfitriao`
+  envia o número/status para o Anfitrião Manage.
+- **Travas**: `ANFITRIAO_HUB_ATIVO` (env, ausente = desligado) + `tenant_flags.anfitriao_agente` (ausente = desligado) +
+  vínculo ativo + agente ligado no imóvel. Sem elas, nenhum cliente atual do Hub é afetado (a checagem do env acontece antes de
+  qualquer consulta).
+- Validação: type-check, 2007 testes existentes do Hub e build verdes.
