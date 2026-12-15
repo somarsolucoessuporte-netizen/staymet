@@ -1,0 +1,85 @@
+# Anfitrião Manage — plano, arquitetura e registro das fases
+
+Produto: **Anfitrião Manage** (repo `staymet`, produção em https://staymet.somar.ia.br) + integração com o **Somar Hub**
+(repo `central_somar`, pasta `C:\SOMAR\CLIENTES\somar_hub`).
+
+Arquitetura escolhida:
+
+```
+Hóspede (WhatsApp) ──► Meta Cloud API ──► Somar Hub (webhook /api/webhooks/meta → roteamento por número → pipeline/IA)
+                                              │  motor WhatsApp + IA (rodízio Groq → Gemini → OpenAI, travas de custo, handoff)
+                                              ▼
+                                  /api/integracao/hub/* no Anfitrião Manage (token por conta, Bearer)
+                                              │  fonte de dados: imóvel, guia, reservas, tarifas, ocorrências
+                                              ▼
+                                  Supabase/Postgres do Anfitrião Manage (Prisma)
+```
+
+- **Hub = motor**: número da Meta, webhook, fila, agente de IA, handoff humano, templates, Pix.
+- **Anfitrião Manage = fonte de dados**: nunca fala com a Meta diretamente; expõe uma API autenticada que o Hub consulta.
+
+---
+
+## FASE 0 — Levantamento (somente leitura)
+
+### Anfitrião Manage (staymet)
+
+| Área | O que existe | Onde |
+|---|---|---|
+| Stack | Next.js 16.2.9 (App Router, `proxy.ts`), React 19, Prisma 5.22, Supabase (Auth + Postgres + Storage), next-intl 4 (pt-BR/en), Tailwind 4 | `package.json` |
+| Imóvel | `Property` com `city`/`state` texto livre, `address`, `latitude/longitude`, `slug`, `checkInTime/checkOutTime`, `wifi*`, `rules`, `deliveryInstructions`, `icalToken` | `prisma/schema.prisma` |
+| Reservas (agenda) | `Booking` (origem `BookingSource`: AIRBNB, BOOKING, VRBO, OLX, DIRETO, OUTRO, BLOQUEIO; `guestName`, `guestContact` = telefone/contato do hóspede, `guestsCount`, `amount`, `channelId`) | idem |
+| Reservas (legado) | `Reservation` (check-in/vistoria/magic link; `guestPhone`) | idem |
+| Calendário multicanal | `CalendarChannel` + import iCal a cada 10 min (pg_cron → `/api/cron/ical-sync`, Bearer `CRON_SECRET` do Vault `staymet_cron_secret`) + export `.ics` | `lib/ical-sync.ts`, `lib/ical-export.ts` (**intocáveis**) |
+| Tarifas | `AgendaRatePlan` (diária base em centavos + ajuste % por canal) e `AgendaNightRate` (valor por noite) — commit 3738684 | `lib/agenda-rates.ts`, `components/agenda/RateEditor.tsx` |
+| Guia do hóspede | dados no `Property` + `Partner`/`PropertyPartner` com categorias (`PARTNER_CATEGORIES` em `lib/guia.ts`), avaliação em `/guia/[id]/avaliar`, uso em `GuideEvent` | `app/guia/[id]/*` |
+| Ocorrências | `Occurrence` (+ `OccurrenceEvent`), `source`/`category` (inclui `SUGESTAO`) | `lib/occurrences.ts`, `lib/actions/ocorrencias.ts` |
+| Prestadores | role `PRESTADOR`, `Task` (LIMPEZA etc.), `MagicLink` com `prestadorPhone` | — |
+| Usuários/roles | `User.role`: ADMINISTRADOR, PROPRIETARIO, GESTOR, ANFITRIAO, HOSPEDE, PRESTADOR; vínculo `PropertyUser` | `lib/agenda-server.ts` (`canManageAgenda`) |
+| Alertas | `Notification` (por usuário) + cartões no dashboard (conflitos, ocorrências) | `app/[locale]/(anfitriao)/anfitriao/dashboard` |
+| Nome exibido | "Anfitrião Management" em metadata, manifest, i18n, logos; "Staymet" em textos de Canais, relatório do parceiro e mensagens | ver Fase 1 |
+
+Envs encontradas (`.env` / `.env.local`, só nomes): `DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_APP_NAME`.
+
+### Somar Hub
+
+| Área | O que existe | Onde |
+|---|---|---|
+| Conexão de número (Meta) | Embedded Signup (padrão + coexistência), troca `code`→token no servidor, token cifrado (`ACCESS_TOKEN_ENCRYPTION_KEY`), resolve número na WABA, assina webhook | `apps/web/app/api/whatsapp/callback`, `docs/CHECKLIST-META-EMBEDDED-SIGNUP.md`, tabela `whatsapp_accounts` |
+| Webhook e roteamento | `/api/webhooks/meta` → `webhook_routing` (número → tenant) → fila (QStash) → `packages/engine/src/pipeline.ts` | — |
+| Agente de IA por cliente | `ai_configs` (prompt, provider/model, handoff_keywords, response_length) + trechos por vertical injetados pelo `deps.ts` (`getImovelPrompt`, `getShopPrompt`/`processShopReply` com marcadores) | `apps/web/lib/engine/deps.ts` |
+| Rodízio de IA | Groq → Gemini → OpenAI (`packages/engine/src/providers/rotation.ts`), liga com `INTERPRETACAO_PROVEDOR=rodizio` | `docs/agente/rodizio-ia.md` |
+| Travas de custo | `ai-guard.ts` (`guardedRespond`: teto por tenant + custo), `ai_usage_logs`, `cost_settings`, cron `check-costs`, proteção contra loop (pausa IA) | `packages/engine` |
+| Handoff humano | `pauseConversationAi`, `saveInternalNote`, `notifyLeadHandoff`, card do funil → `waiting_agent` | `pipeline.ts` (`handoffServicoEmAndamento`) |
+| Templates/agendamento | `message_templates` + router `templates`; campanhas (`campaigns`), cadência (`cadencia_envios`), jobs QStash (`/api/jobs`) | `packages/api/src/routers` |
+| Pix | `buildPixPayload` (Pix copia-e-cola estático) em `@somar/shared/pix`; uso no S.Shop (`apps/web/lib/shop-pix.ts`) | reutilizável |
+| Flags | `tenant_flags` (tenant, flag, enabled) — padrão S.Shop: ausência de linha = DESLIGADO (fail-closed) | `apps/web/lib/shop-flags.ts` |
+| Migrações | `supabase/migrations/NNN_*.sql`, aplicadas pela Management API (`scripts/db/*.mjs`, `SUPABASE_ACCESS_TOKEN`) | — |
+
+Estado do repositório do Hub no levantamento: a cópia local tem 163 arquivos alterados e 3 commits não enviados de outra sessão
+(e está 90 commits atrás). **Para não misturar trabalho**, as mudanças do Anfitrião no Hub são feitas num worktree separado
+(`C:\SOMAR\CLIENTES\somar_hub_anfitriao`, branch `anfitriao-manage` a partir de `origin/main`) e enviadas para a `main`.
+
+### n8n (apenas listagem de nomes, nada aberto/alterado)
+
+25 workflows: HUB_ads_collect_3h, HUB_cost_check_1h, HUB_fin_diario, HUB_fin_notificacoes, HUB_licitacoes_alerta,
+HUB_licitacoes_coleta, HUB_licitacoes_lembretes, fabrica-detectar-videos-novos, fabrica-enviar-mensagem, fabrica-envio-faseado,
+fabrica-gerar-slideshow, fabrica-reativacao-apresentacao, fabrica-religar-ia, fabrica-sincronizar-drive-r2, fabrica-upload-thumbnail
+(ativos); Cobrança Recorrente - Geração Mensal, FABRICA DE SONHOS | Sincronizacao Clientes Sheets, Régua de Cobrança (D+1, D+7, D-1, D-5),
+Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-reativacao, fabrica-webhook-meta (inativos).
+
+**Decisão:** nenhum workflow `AM_` é necessário. As rotinas do Anfitrião Manage usam pg_cron no Supabase do próprio staymet
+(mesmo padrão do `ical-sync`), sem depender do n8n compartilhado.
+
+### O que reutilizar × o que falta
+
+| Necessidade | Reutiliza | Falta (criado nas fases) |
+|---|---|---|
+| Município/feriados | `Property.city/state` | UF/IBGE no imóvel, `DataEspecial`, BrasilAPI (F2) |
+| Tarifa por dia | `AgendaRatePlan.baseCents` (diária base) e `AgendaNightRate` (= TarifaDia) | coluna `origem`, modal no calendário, `ChannelRateAdapter` (F3) |
+| Alertas | `Notification`, padrão pg_cron + `CRON_SECRET` | `AlertaTarifa`, rotina diária (F4) |
+| WhatsApp/IA | todo o motor do Hub | API `/api/integracao/hub/*`, vínculo tenant↔conta, agente "Anfitrião" (F6) |
+| Jornada | templates/jobs do Hub, `/guia/[id]/avaliar` | etapas por imóvel, textos pt/en/es em RASCUNHO (F7) |
+| Reserva direta/Pix | `Booking` DIRETO, `buildPixPayload` | pré-reserva com expiração, extras (F8) |
+| Operação | `Occurrence`, `Task`, prestadores | aviso de limpeza, ficha de hóspedes (F9) |
