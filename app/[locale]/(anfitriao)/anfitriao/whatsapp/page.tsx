@@ -1,4 +1,4 @@
-import { WhatsappLogo, Robot, Key, WarningCircle, Path } from '@phosphor-icons/react/ssr'
+import { WhatsappLogo, Robot, Key, WarningCircle, Path, CalendarCheck } from '@phosphor-icons/react/ssr'
 import { prisma } from '@/lib/prisma'
 import { getCurrentDbUser } from '@/lib/guia-access'
 import { listAgendaProperties } from '@/lib/agenda-server'
@@ -7,6 +7,14 @@ import { AgenteSwitch, AlertaAtendimentoVisto, EtapaSwitch, TextoCanal, TokenHub
 import { ETAPAS, textoChatCanal } from '@/lib/jornada'
 
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })
+const TITULO_ALERTA: Record<string, string> = {
+  HANDOFF: 'O agente passou a conversa para você',
+  RECLAMACAO: 'Reclamação de hóspede',
+  INSATISFACAO: 'Hóspede insatisfeito',
+  PRE_RESERVA: 'Pré-reserva aguardando você',
+  PEDIDO_EXTRA: 'Pedido de extra',
+  OCORRENCIA_WHATSAPP: 'Relato recebido pelo WhatsApp',
+}
 const STATUS: Record<string, { label: string; cls: string }> = {
   CONECTADO: { label: 'Conectado', cls: 'bg-emerald-50 text-emerald-700' },
   PENDENTE: { label: 'Conexão pendente', cls: 'bg-amber-50 text-amber-700' },
@@ -62,7 +70,7 @@ export default async function WhatsappPage({
             <div key={a.id} className="rounded-3xl bg-red-50 p-4 text-sm text-red-950 ring-1 ring-red-200">
               <p className="flex items-start gap-2 font-semibold">
                 <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-red-600" />
-                {a.tipo === 'HANDOFF' ? 'O agente passou a conversa para você' : a.tipo === 'RECLAMACAO' ? 'Reclamação de hóspede' : 'Hóspede insatisfeito'}
+                {TITULO_ALERTA[a.tipo] ?? 'Atendimento'}
               </p>
               <p className="mt-1 pl-6">{a.resumo}</p>
               <p className="mt-1 pl-6 text-xs text-red-800">
@@ -90,6 +98,11 @@ export default async function WhatsappPage({
           automaticamente depois que o Hub estiver vinculado com o token abaixo.
         </p>
       </section>
+
+      <a href={`${base}/reservas?propertyId=${selected.id}`} className="flex items-center justify-between rounded-3xl bg-white p-4 text-sm font-bold ring-1 ring-black/5">
+        <span className="flex items-center gap-2"><CalendarCheck size={20} /> Reserva direta, extras e Pix</span>
+        <span aria-hidden>›</span>
+      </a>
 
       <section className="flex items-start justify-between gap-4 rounded-3xl bg-white p-4 ring-1 ring-black/5">
         <span>

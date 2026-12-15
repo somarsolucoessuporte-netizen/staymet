@@ -256,3 +256,27 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
 
 As versões **en** e **es** estão na tabela `ModeloMensagem` e visíveis na tela WhatsApp (seção "Modelos de mensagem").
 Custo: cada modelo enviado é cobrado pela Meta por conversa iniciada (categoria utilidade) — entra no preço do plano.
+
+---
+
+## FASE 8 — Reserva direta e extras
+
+- **Orçamento**: o agente usa `/disponibilidade` (agenda multicanal + TarifaDia/base). Valor e disponibilidade são escritos pelo
+  servidor, nunca pela IA. Noite sem tarifa → sem valor e handoff.
+- **Pré-reserva** (`PreReserva`): marcador `[[ANFITRIAO_PRE_RESERVA: entrada | saída | pessoas]]` → `POST /api/integracao/hub/pre-reservas`.
+  Segura as datas por **X horas** (configurável por imóvel, 1–72, padrão 24) — as pré-reservas vigentes entram como conflito na
+  disponibilidade. Vencido o prazo, vira EXPIRADA na leitura (sem cron). Alerta `PRE_RESERVA` no painel.
+- **Confirmação só pelo dono** (tela WhatsApp › "Reserva direta, extras e Pix"): Confirmar cria `Booking` origem DIRETO na agenda
+  (a exportação iCal existente passa a bloquear os canais — a exportação não foi alterada); Recusar libera as datas; "Pix recebido"
+  marca PAGA. **Limitação**: enquanto só pré-reservada, a data NÃO é bloqueada no Airbnb/Booking (o iCal exporta só reservas).
+- **Extras** (`ExtraImovel`, `PedidoExtra`): entrada antecipada, saída tardia, transfer, passeio, café da manhã, outro; preço por
+  imóvel; vínculo opcional com parceiro do guia (`Partner` do imóvel). O agente oferece só os extras ativos com o preço cadastrado;
+  pedido via `[[ANFITRIAO_EXTRA: id | observação]]` → `POST /api/integracao/hub/extras` → dono confirma/recusa/"Pix recebido".
+- **Pix**: reaproveita o gerador do Hub (`@somar/shared/pix`: `normalizePixKey` + `buildPixPayload`, BR Code copia-e-cola com
+  valor). Chave, tipo, titular e cidade ficam no imóvel (`ImovelWhatsapp.pix*`). Depois que o dono confirma, quando o hóspede
+  pergunta como pagar, o agente usa `[[ANFITRIAO_PIX: id]]` e o servidor escreve o código. Conferência do pagamento é manual
+  (não há PSP/webhook: **pendência** se quiser baixa automática).
+- **Aviso ativo ao hóspede** quando o dono confirma: **pendente** (fora da janela de 24 h exige modelo aprovado; hoje o Pix é
+  entregue quando o hóspede volta a falar).
+- **Flags**: `ImovelWhatsapp.reservaDiretaAtiva` (padrão false, por imóvel) + todas as travas do agente (Fase 6).
+- Migração `add_reserva_direta.sql` (aplicada; só acrescenta).

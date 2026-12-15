@@ -16,6 +16,7 @@ export async function dadosImovel(propertyId: string) {
       partners: { where: { partner: { active: true } }, include: { partner: true } },
       whatsapp: true,
       ratePlan: true,
+      extras: { where: { ativo: true }, include: { partner: { select: { name: true } } }, orderBy: { createdAt: 'asc' } },
     },
   })
   if (!p) return null
@@ -39,6 +40,18 @@ export async function dadosImovel(propertyId: string) {
     linkAvaliar: `${appUrl()}/guia/${p.id}/avaliar`,
     diariaBase: p.ratePlan ? { centavos: p.ratePlan.baseCents, texto: formatRate(p.ratePlan.baseCents) } : null,
     agenteAtivo: p.whatsapp?.agenteAtivo ?? false,
+    reservaDireta: p.whatsapp?.reservaDiretaAtiva
+      ? { ativa: true, horasPreReserva: p.whatsapp.preReservaHoras, pix: !!(p.whatsapp.pixChave && p.whatsapp.pixTitular && p.whatsapp.pixCidade) }
+      : { ativa: false, horasPreReserva: null, pix: false },
+    extras: p.extras.map((e) => ({
+      id: e.id,
+      tipo: e.tipo,
+      nome: e.nome,
+      descricao: e.descricao,
+      precoCentavos: e.precoCentavos,
+      precoTexto: formatRate(e.precoCentavos),
+      parceiro: e.partner?.name ?? null,
+    })),
     parceiros: p.partners
       .map(({ partner: x }) => ({
         nome: x.name,
@@ -95,7 +108,7 @@ export async function reservaAtivaPorTelefone(propertyIds: string[], telefone: s
 export async function disponibilidade(propertyId: string, checkin: string, checkout: string) {
   const noites = nightsBetween(checkin, checkout)
   if (noites < 1 || noites > 60) return { erro: 'Período inválido (1 a 60 noites).' }
-  const [ocupacoes, plan, overrides] = await Promise.all([
+  const [ocupacoes, plan, overrides, preReservas] = await Promise.all([
     prisma.booking.findMany({
       where: { propertyId, status: 'CONFIRMADA', startDate: { lt: isoToDate(checkout) }, endDate: { gt: isoToDate(checkin) } },
       select: { startDate: true, endDate: true, source: true },
@@ -105,9 +118,17 @@ export async function disponibilidade(propertyId: string, checkin: string, check
       where: { propertyId, night: { gte: isoToDate(checkin), lt: isoToDate(checkout) } },
       select: { night: true, cents: true },
     }),
+    // pré-reservas vigentes seguram as datas pelo prazo configurado
+    prisma.preReserva.findMany({
+      where: { propertyId, status: 'PENDENTE', expiraEm: { gt: new Date() }, entrada: { lt: isoToDate(checkout) }, saida: { gt: isoToDate(checkin) } },
+      select: { entrada: true, saida: true },
+    }),
   ])
   // o filtro do banco já devolve só o que sobrepõe [checkin, checkout)
-  const conflitos = ocupacoes.map((o) => ({ entrada: dateToISO(o.startDate), saida: dateToISO(o.endDate), tipo: o.source }))
+  const conflitos = [
+    ...ocupacoes.map((o) => ({ entrada: dateToISO(o.startDate), saida: dateToISO(o.endDate), tipo: o.source as string })),
+    ...preReservas.map((o) => ({ entrada: dateToISO(o.entrada), saida: dateToISO(o.saida), tipo: 'PRE_RESERVA' })),
+  ]
   const porNoite = new Map(overrides.map((o) => [dateToISO(o.night), o.cents]))
   const diarias: { noite: string; centavos: number | null }[] = []
   for (let n = checkin; n < checkout; n = addDays(n, 1)) diarias.push({ noite: n, centavos: porNoite.get(n) ?? plan?.baseCents ?? null })

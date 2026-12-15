@@ -172,7 +172,10 @@ model Property {
   alertasTarifa      AlertaTarifa[]
   whatsapp           ImovelWhatsapp?
   alertasAtendimento AlertaAtendimento[]
-  JornadaEtapaConfig JornadaEtapaConfig[]
+  jornadaEtapas      JornadaEtapaConfig[]
+  extras             ExtraImovel[]
+  preReservas        PreReserva[]
+  pedidosExtras      PedidoExtra[]
 }
 
 model AgendaRatePlan {
@@ -386,6 +389,7 @@ model Partner {
 
   properties  PropertyPartner[]
   guideEvents GuideEvent[]
+  extras      ExtraImovel[]
 }
 
 model PropertyPartner {
@@ -514,6 +518,8 @@ model Booking {
   createdBy   User?            @relation("BookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   jornadaEnvios JornadaEnvio[]
+  preReservas   PreReserva[]
+  pedidosExtras PedidoExtra[]
 
   @@unique([channelId, externalUid])
   @@index([propertyId, startDate])
@@ -638,6 +644,12 @@ model ImovelWhatsapp {
   numeroConectado    String?
   statusConexao      String? // CONECTADO | DESCONECTADO | PENDENTE
   statusAtualizadoEm DateTime?
+  reservaDiretaAtiva Boolean   @default(false)
+  preReservaHoras    Int       @default(24)
+  pixTipo            String? // cpf | cnpj | email | phone | random
+  pixChave           String?
+  pixTitular         String?
+  pixCidade          String?
   updatedAt          DateTime  @default(now()) @updatedAt
 
   property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
@@ -707,4 +719,70 @@ model JornadaEnvio {
   booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@unique([bookingId, etapa])
+}
+
+// ─── Reserva direta e extras ───
+
+/// Extra vendido pelo anfitrião (ENTRADA_ANTECIPADA, SAIDA_TARDIA, TRANSFER, PASSEIO, CAFE_DA_MANHA, OUTRO), opcionalmente de um parceiro do guia
+model ExtraImovel {
+  id            String   @id @default(cuid())
+  tipo          String
+  nome          String
+  descricao     String?
+  precoCentavos Int
+  ativo         Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  propertyId String
+  property   Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  partnerId  String?
+  partner    Partner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  pedidos    PedidoExtra[]
+
+  @@index([propertyId])
+}
+
+/// Pré-reserva feita pelo agente: segura as datas por preReservaHoras até o dono confirmar. status: PENDENTE | CONFIRMADA | RECUSADA | PAGA
+model PreReserva {
+  id              String    @id @default(cuid())
+  entrada         DateTime  @db.Date
+  saida           DateTime  @db.Date
+  hospedeNome     String?
+  hospedeTelefone String
+  hospedes        Int?
+  totalCentavos   Int
+  status          String    @default("PENDENTE")
+  expiraEm        DateTime
+  conversaRef     String?
+  decididoEm      DateTime?
+  createdAt       DateTime  @default(now())
+
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  bookingId  String?
+  booking    Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId, entrada])
+}
+
+/// Pedido de extra pelo hóspede. status: PENDENTE | CONFIRMADO | RECUSADO | PAGO
+model PedidoExtra {
+  id              String    @id @default(cuid())
+  hospedeNome     String?
+  hospedeTelefone String
+  precoCentavos   Int
+  observacao      String?
+  status          String    @default("PENDENTE")
+  decididoEm      DateTime?
+  createdAt       DateTime  @default(now())
+
+  extraId    String
+  extra      ExtraImovel @relation(fields: [extraId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  bookingId  String?
+  booking    Booking?    @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId, status])
 }
