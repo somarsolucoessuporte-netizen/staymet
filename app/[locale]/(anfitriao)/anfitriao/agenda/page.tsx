@@ -68,7 +68,7 @@ export default async function AgendaPage({
       select: { lastStatus: true },
     }),
     prisma.$queryRaw<RatePlan[]>`SELECT "baseCents", adjustments FROM "AgendaRatePlan" WHERE "propertyId" = ${selected.id}`,
-    prisma.$queryRaw<{ day: string; cents: number }[]>`SELECT to_char(night, 'YYYY-MM-DD') AS day, cents
+    prisma.$queryRaw<{ day: string; cents: number; origem: string }[]>`SELECT to_char(night, 'YYYY-MM-DD') AS day, cents, origem
       FROM "AgendaNightRate" WHERE "propertyId" = ${selected.id} AND night BETWEEN ${gridStart}::date AND ${gridEnd}::date`,
   ])
 
@@ -126,6 +126,7 @@ export default async function AgendaPage({
         bookings={bookings}
         plan={plans[0] ?? null}
         rates={Object.fromEntries(nights.map(({ day, cents }) => [day, cents]))}
+        rateOrigins={Object.fromEntries(nights.map(({ day, origem }) => [day, origem]))}
         conflictIds={conflictIds}
         prevHref={hrefFor(selected.id, shiftMonth(month, -1))}
         nextHref={hrefFor(selected.id, shiftMonth(month, 1))}

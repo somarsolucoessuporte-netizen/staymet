@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { RateEditor } from '@/components/agenda/RateEditor'
+import { RateDialog, type RateRange } from '@/components/agenda/RateEditor'
 import { formatRate, type RatePlan } from '@/lib/agenda-rates'
 import {
   CaretLeft, CaretRight, Plus, Prohibit, SignIn, SignOut, Bed, Users, CurrencyCircleDollar, Phone, NoteBlank,
@@ -44,6 +44,7 @@ export function AgendaCalendar({
   conflictIds,
   plan,
   rates,
+  rateOrigins = {},
   prevHref,
   nextHref,
 }: {
@@ -54,12 +55,24 @@ export function AgendaCalendar({
   bookings: AgendaBooking[]
   plan: RatePlan | null
   rates: Record<string, number>
+  rateOrigins?: Record<string, string>
   conflictIds: string[]
   prevHref: string
   nextHref: string
 }) {
   const [selected, setSelected] = useState<string | null>(month === today.slice(0, 7) ? today : null)
   const [dialog, setDialog] = useState<BookingDialogKind | null>(null)
+  // Modo tarifas: toque no primeiro e no último dia (ou duas vezes no mesmo) para abrir o valor do período
+  const [mode, setMode] = useState<'reservas' | 'tarifas'>('reservas')
+  const [rangeStart, setRangeStart] = useState<string | null>(null)
+  const [rateRange, setRateRange] = useState<RateRange | null>(null)
+  const pickDay = (d: string) => {
+    setSelected(d)
+    if (mode !== 'tarifas') return
+    if (!rangeStart) return setRangeStart(d)
+    setRateRange(rangeStart <= d ? { start: rangeStart, end: d } : { start: d, end: rangeStart })
+    setRangeStart(null)
+  }
 
   const conflicts = useMemo(() => new Set(conflictIds), [conflictIds])
   const laneOf = useMemo(() => assignLanes(bookings), [bookings])
@@ -92,6 +105,30 @@ export function AgendaCalendar({
         </button>
       </div>
 
+      <div className="flex items-center gap-2">
+        <div role="tablist" aria-label="Modo do calendário" className="grid flex-1 grid-cols-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
+          {(['reservas', 'tarifas'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => { setMode(m); setRangeStart(null) }}
+              className={cn('h-8 rounded-lg', mode === m ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]')}
+            >
+              {m === 'reservas' ? 'Reservas' : 'Tarifas'}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode === 'tarifas' && (
+        <p className="rounded-2xl bg-[#F1F5FF] px-3 py-2 text-xs text-[#1A56DB]">
+          {rangeStart
+            ? `Primeiro dia: ${rangeStart.split('-').reverse().join('/')}. Agora toque no último dia (ou no mesmo dia de novo).`
+            : 'Toque no primeiro e no último dia do período para alterar a diária (duas vezes no mesmo dia = só ele).'}
+        </p>
+      )}
+
       <div className="overflow-hidden rounded-3xl bg-white shadow-[0_8px_24px_-10px_rgba(26,86,219,0.25)] ring-1 ring-black/5">
         {/* Mês */}
         <div className="flex items-center justify-between px-2 py-2.5">
@@ -120,13 +157,14 @@ export function AgendaCalendar({
               <button
                 key={d}
                 type="button"
-                onClick={() => setSelected(d)}
+                onClick={() => pickDay(d)}
                 aria-label={capitalize(longDay.format(isoToDate(d)))}
                 aria-pressed={isSel}
                 className={cn(
                   'relative flex h-16 flex-col border-t border-gray-100 pt-1 text-left transition',
                   !inMonth && 'bg-[#F8FAFC]',
                   isSel && 'bg-[#F1F5FF]',
+                  d === rangeStart && 'bg-[#DBEAFE] ring-2 ring-inset ring-[#1A56DB]',
                 )}
               >
                 <span
@@ -138,7 +176,16 @@ export function AgendaCalendar({
                 >
                   {Number(d.slice(8))}
                 </span>
-                {cents !== undefined && <span className="ml-1 truncate text-[9px]">{formatRate(cents)}</span>}
+                {cents !== undefined && (
+                  <span
+                    className={cn(
+                      'ml-1 truncate text-[9px] tabular-nums',
+                      rateOrigins[d] === 'SUGESTAO' ? 'font-bold text-emerald-700' : rates[d] !== undefined ? 'font-semibold text-[#0F172A]' : 'text-[#94A3B8]',
+                    )}
+                  >
+                    {formatRate(cents).replace(/,00$/, '')}
+                  </span>
+                )}
                 {conflict && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" aria-label="Conflito" />}
                 <span className="relative mt-auto mb-1.5 block h-[22px] w-full">
                   {items.map((b) => {
@@ -184,7 +231,26 @@ export function AgendaCalendar({
         <DayDetail propertyId={propertyId} day={selected} bookings={touching(selected)} conflicts={conflicts} onAdd={setDialog} />
       )}
 
-      {selected && <RateEditor key={selected} propertyId={propertyId} day={selected} plan={plan} override={rates[selected]} />}
+      {selected && (
+        <section className="flex items-center justify-between gap-3 rounded-3xl bg-white p-4 text-sm ring-1 ring-black/5">
+          <span>
+            <span className="block text-xs font-semibold text-[#64748B]">Diária do dia</span>
+            <span className="text-base font-extrabold">
+              {rates[selected] ?? plan?.baseCents ? formatRate((rates[selected] ?? plan?.baseCents)!) : 'Sem diária base'}
+            </span>
+            {rateOrigins[selected] === 'SUGESTAO' && <span className="ml-2 text-xs font-semibold text-emerald-700">sugestão aplicada</span>}
+          </span>
+          <button
+            type="button"
+            onClick={() => setRateRange({ start: selected, end: selected })}
+            className="h-10 rounded-xl bg-[#1A56DB] px-3 text-xs font-semibold text-white"
+          >
+            Alterar diária
+          </button>
+        </section>
+      )}
+
+      <RateDialog propertyId={propertyId} range={rateRange} plan={plan} rates={rates} onClose={() => setRateRange(null)} />
 
       <BookingDialog
         propertyId={propertyId}

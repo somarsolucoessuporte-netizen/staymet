@@ -6,6 +6,8 @@ import { getCurrentDbUser } from '@/lib/guia-access'
 import { canManageAgenda } from '@/lib/agenda-server'
 import { isISODate, nightsBetween } from '@/lib/agenda'
 import { rateChannels } from '@/lib/agenda-rates'
+import { getChannelRateAdapter } from '@/lib/channel-rates/adapter'
+import { addDays } from '@/lib/agenda'
 
 function decimal(form: FormData, field: string, min: number, max: number) {
   const raw = String(form.get(field) ?? '').trim().replace(',', '.')
@@ -38,10 +40,14 @@ export async function saveAgendaRates(propertyId: string, form: FormData) {
           AND night BETWEEN ${start}::date AND ${end}::date`
       } else if (form.get('operation') === 'period') {
         const cents = Math.round(decimal(form, 'price', 0.01, 1000000) * 100)
-        await prisma.$executeRaw`INSERT INTO "AgendaNightRate" ("propertyId", night, cents)
-          SELECT ${propertyId}, ${start}::date + offset_day, ${cents}
+        await prisma.$executeRaw`INSERT INTO "AgendaNightRate" ("propertyId", night, cents, origem, "updatedAt")
+          SELECT ${propertyId}, ${start}::date + offset_day, ${cents}, 'MANUAL', now()
           FROM generate_series(0, ${end}::date - ${start}::date) AS offset_day
-          ON CONFLICT ("propertyId", night) DO UPDATE SET cents = EXCLUDED.cents`
+          ON CONFLICT ("propertyId", night) DO UPDATE SET cents = EXCLUDED.cents, origem = 'MANUAL', "updatedAt" = now()`
+        // Canais: hoje NoOp (ver lib/channel-rates/adapter.ts). Falha aqui nunca desfaz a tarifa local.
+        const datas: string[] = []
+        for (let d = start; d <= end; d = addDays(d, 1)) datas.push(d)
+        await getChannelRateAdapter().pushRates(propertyId, datas, datas.map(() => cents)).catch(() => null)
       } else return 'Operação inválida.'
     }
   } catch (error) {
@@ -49,5 +55,5 @@ export async function saveAgendaRates(propertyId: string, form: FormData) {
       ? error.message : 'Falha ao salvar a tarifa. Tente novamente.'
   }
   refresh()
-  return 'Tarifas salvas no Anfitrião Manage.'
+  return 'Tarifas salvas.'
 }

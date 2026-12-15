@@ -126,3 +126,21 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
   chave única, a terça ficava de fora); as 6 linhas de evento criadas minutos antes pelo próprio seed foram removidas e o evento
   passou a se chamar "Período de Carnaval". Nenhum dado de cliente foi tocado.
 - Reverter: `git revert`; as tabelas novas podem ficar (não são lidas por mais nada).
+
+---
+
+## FASE 3 — Tarifa por dia no calendário
+
+- **Reaproveitado (não recriado)**: diária base = `AgendaRatePlan.baseCents`; TarifaDia = `AgendaNightRate`
+  (propertyId, night, cents). Migração `add_tarifa_origem.sql` (aplicada) acrescentou `origem` (MANUAL|SUGESTAO, padrão MANUAL)
+  e `updatedAt`.
+- **Calendário** (`/anfitriao/agenda`): valor em cada dia (negrito = valor próprio do dia; cinza = diária base;
+  verde = sugestão aplicada). Abas **Reservas | Tarifas**: no modo Tarifas, toque no primeiro e no último dia (ou duas vezes no
+  mesmo dia) e abre o modal do período; no modo Reservas, o dia selecionado mostra "Alterar diária" (abre o mesmo modal).
+- **Modal** (`components/agenda/RateEditor.tsx` → `RateDialog`): valor do período, voltar à diária base, diária base e ajustes por
+  canal, com o aviso: "Por enquanto o valor vale no Anfitrião Manage e nas reservas diretas. A atualização automática nos canais
+  chega com a integração de canais."
+- **ChannelRateAdapter** (`lib/channel-rates/adapter.ts`): `pushRates(imovelId, datas, valores)`; implementação atual
+  `NoOpChannelRateAdapter` (não envia nada). Chamado ao salvar período manual e ao aplicar sugestão (Fase 4).
+  **Decisão: a implementação real será Channex** (`CHANNEL_RATE_ADAPTER=channex`, ainda não existe; depende de contrato e credenciais).
+- Reverter: `git revert`; a coluna `origem` pode ficar.

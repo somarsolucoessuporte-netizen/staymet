@@ -177,10 +177,13 @@ model AgendaRatePlan {
   property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 }
 
+/// Tarifa do dia (TarifaDia): valor por noite. origem = MANUAL (anfitrião) | SUGESTAO (alerta sazonal aplicado)
 model AgendaNightRate {
   propertyId String
   night      DateTime @db.Date
   cents      Int
+  origem     String   @default("MANUAL")
+  updatedAt  DateTime @default(now()) @updatedAt
   property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 
   @@id([propertyId, night])
