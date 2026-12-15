@@ -152,22 +152,23 @@ model Property {
   paymentDay       Int      @default(10) // dia do repasse
   financeNotes     String?
 
-  ownerId      String
-  owner        User              @relation("PropertyOwner", fields: [ownerId], references: [id])
-  users        PropertyUser[]
-  reservations Reservation[]
-  tasks        Task[]
-  occurrences  Occurrence[]
-  inventory    InventoryItem[]
-  partners     PropertyPartner[]
-  inspections  Inspection[]
-  expenses     Expense[]
-  statements   OwnerStatement[]
-  bookings     Booking[]
-  channels     CalendarChannel[]
-  ratePlan     AgendaRatePlan?
-  nightRates   AgendaNightRate[]
-  guideEvents  GuideEvent[]
+  ownerId       String
+  owner         User              @relation("PropertyOwner", fields: [ownerId], references: [id])
+  users         PropertyUser[]
+  reservations  Reservation[]
+  tasks         Task[]
+  occurrences   Occurrence[]
+  inventory     InventoryItem[]
+  partners      PropertyPartner[]
+  inspections   Inspection[]
+  expenses      Expense[]
+  statements    OwnerStatement[]
+  bookings      Booking[]
+  channels      CalendarChannel[]
+  ratePlan      AgendaRatePlan?
+  nightRates    AgendaNightRate[]
+  guideEvents   GuideEvent[]
+  alertasTarifa AlertaTarifa[]
 }
 
 model AgendaRatePlan {
@@ -561,6 +562,7 @@ model DataEspecial {
   // datas de dia/mês fixo que se repetem todo ano (cadastro manual)
   recorrente            Boolean          @default(false)
   createdAt             DateTime         @default(now())
+  alertas               AlertaTarifa[]
 
   @@unique([data, nome, uf, codigoIbge])
   @@index([data])
@@ -573,4 +575,30 @@ model MultiplicadorSazonal {
   rotulo     String
   percentual Decimal  @db.Decimal(6, 2)
   updatedAt  DateTime @default(now()) @updatedAt
+}
+
+/// "📈 [Evento] em [cidade] — a procura costuma subir." Um alerta por grupo de noites seguidas abaixo da sugestão.
+/// status: ABERTO | APLICADO | IGNORADO | SUPERADO (tarifa já subiu ou a data passou)
+model AlertaTarifa {
+  id                 String    @id @default(cuid())
+  nome               String
+  cidade             String
+  noiteInicio        DateTime  @db.Date
+  noiteFim           DateTime  @db.Date
+  percentual         Decimal   @db.Decimal(6, 2)
+  valorAtualCents    Int
+  valorSugeridoCents Int
+  status             String    @default("ABERTO")
+  resolvidoEm        DateTime?
+  resolvidoPorId     String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now()) @updatedAt
+
+  propertyId     String
+  property       Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  dataEspecialId String?
+  dataEspecial   DataEspecial? @relation(fields: [dataEspecialId], references: [id], onDelete: SetNull)
+
+  @@unique([propertyId, nome, noiteInicio])
+  @@index([propertyId, status])
 }

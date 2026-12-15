@@ -85,6 +85,31 @@ export async function garantirAno(ano: number) {
   return { ano, nacionais, catalogo, erroBrasilApi }
 }
 
+// Cadastros antigos têm só o nome da cidade: resolve o código IBGE pela lista oficial (cache por UF, sem gravar no banco)
+const municipiosPorUf = new Map<string, Map<string, string>>()
+const normNome = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+export async function resolverIbge(state: string | null, city: string | null): Promise<string | null> {
+  const uf = toUF(state)
+  if (!uf || !city) return null
+  let mapa = municipiosPorUf.get(uf)
+  if (!mapa) {
+    try {
+      const res = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`, {
+        signal: AbortSignal.timeout(10_000),
+        cache: 'no-store',
+      })
+      if (!res.ok) return null
+      const lista = (await res.json()) as { id: number; nome: string }[]
+      mapa = new Map(lista.map((m) => [normNome(m.nome), String(m.id)]))
+      municipiosPorUf.set(uf, mapa)
+    } catch {
+      return null
+    }
+  }
+  return mapa.get(normNome(city)) ?? null
+}
+
 export async function carregarPercentuais(): Promise<Percentuais> {
   const rows = await prisma.multiplicadorSazonal.findMany()
   const out = { ...PERCENTUAIS_PADRAO }
@@ -119,13 +144,13 @@ export async function datasDoMunicipio(state: string | null, ibgeCode: string | 
 
 /** Noites especiais (com percentual sugerido) de um imóvel no período */
 export async function noitesEspeciaisDoImovel(
-  property: { state: string | null; ibgeCode: string | null },
+  property: { state: string | null; ibgeCode: string | null; city?: string | null },
   de: string,
   ate: string,
   percentuais?: Percentuais,
 ) {
   const [datas, pct] = await Promise.all([
-    datasDoMunicipio(property.state, property.ibgeCode, de, ate),
+    (async () => datasDoMunicipio(property.state, property.ibgeCode ?? (await resolverIbge(property.state, property.city ?? null)), de, ate))(),
     percentuais ? Promise.resolve(percentuais) : carregarPercentuais(),
   ])
   return noitesEspeciais(datas, pct, de, ate)

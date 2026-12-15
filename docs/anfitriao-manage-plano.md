@@ -144,3 +144,25 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
   `NoOpChannelRateAdapter` (não envia nada). Chamado ao salvar período manual e ao aplicar sugestão (Fase 4).
   **Decisão: a implementação real será Channex** (`CHANNEL_RATE_ADAPTER=channex`, ainda não existe; depende de contrato e credenciais).
 - Reverter: `git revert`; a coluna `origem` pode ficar.
+
+---
+
+## FASE 4 — Alertas de tarifa sazonal
+
+- **Rotina diária**: pg_cron `anfitriao-tarifa-sazonal` (09:00 UTC = 06:00 Fortaleza) → `POST /api/cron/tarifa-sazonal`
+  com `Authorization: Bearer CRON_SECRET` (mesmo segredo do Vault `staymet_cron_secret` usado pelo ical-sync; o job do ical-sync
+  não foi tocado). SQL versionado em `prisma/migrations/add_cron_tarifa_sazonal.sql` (aplicado).
+- **Lógica** (`lib/alertas-tarifa.ts`): garante feriados do ano atual e do seguinte; para cada imóvel ativo com diária base,
+  cruza as noites especiais do município (Fase 2) dos próximos 120 dias com a tarifa da noite (`AgendaNightRate` ou base).
+  Se tarifa < base × (1 + percentual), abre `AlertaTarifa` (um por grupo de noites seguidas do mesmo evento).
+  Alertas abertos acompanham os valores do dia; quando a tarifa sobe ou a data passa viram `SUPERADO`. Ignorados/aplicados não reabrem.
+  Imóveis antigos sem `ibgeCode` têm o código resolvido pelo nome da cidade na lista do IBGE (em memória, sem gravar no banco).
+- **Texto**: "📈 [Evento] em [cidade] — a procura costuma subir. Sugestão: R$ X (hoje R$ Y)".
+  **Aplicar sugestão** grava TarifaDia com `origem = SUGESTAO` só nas noites abaixo do sugerido e chama o `ChannelRateAdapter`
+  (NoOp hoje); **Ignorar** marca `IGNORADO`. Nenhuma tarifa é alterada sem o clique do anfitrião.
+- **Telas**: banner no dashboard do anfitrião ("Precisa da sua atenção") e na Agenda; marcador 📈 (ícone de alta) no dia do
+  calendário (verde = alerta aberto, cinza = data especial já com tarifa ok) e detalhe com o nome e a sugestão no dia selecionado.
+- **Tabela nova**: `AlertaTarifa` (`add_alertas_tarifa.sql`, aplicada). Primeira execução manual (`scripts/alertas-tarifa-gerar.ts`)
+  gerou 13 alertas reais para os 2 imóveis com diária base.
+- **Desligar**: `TARIFA_SAZONAL_DESLIGADO=1` na Vercel (a rota responde sem fazer nada) ou
+  `SELECT cron.unschedule('anfitriao-tarifa-sazonal');` no banco.

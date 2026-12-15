@@ -6,7 +6,7 @@ import { RateDialog, type RateRange } from '@/components/agenda/RateEditor'
 import { formatRate, type RatePlan } from '@/lib/agenda-rates'
 import {
   CaretLeft, CaretRight, Plus, Prohibit, SignIn, SignOut, Bed, Users, CurrencyCircleDollar, Phone, NoteBlank,
-  WarningCircle, Trash, CircleNotch,
+  WarningCircle, Trash, CircleNotch, TrendUp,
 } from '@phosphor-icons/react/ssr'
 import { useToast } from '@/components/ui/toast'
 import { BookingDialog, type BookingDialogKind } from '@/components/agenda/BookingDialog'
@@ -45,6 +45,7 @@ export function AgendaCalendar({
   plan,
   rates,
   rateOrigins = {},
+  especiais = {},
   prevHref,
   nextHref,
 }: {
@@ -56,6 +57,7 @@ export function AgendaCalendar({
   plan: RatePlan | null
   rates: Record<string, number>
   rateOrigins?: Record<string, string>
+  especiais?: Record<string, { nome: string; percentual: number; sugeridoCents: number | null; alerta: boolean }>
   conflictIds: string[]
   prevHref: string
   nextHref: string
@@ -187,6 +189,15 @@ export function AgendaCalendar({
                   </span>
                 )}
                 {conflict && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" aria-label="Conflito" />}
+                {especiais[d] && (
+                  <span
+                    className={cn('absolute right-1 top-3.5', especiais[d].alerta ? 'text-emerald-600' : 'text-[#94A3B8]')}
+                    aria-label={`${especiais[d].nome}${especiais[d].alerta ? ' — sugestão de tarifa' : ''}`}
+                    title={especiais[d].nome}
+                  >
+                    <TrendUp size={11} weight="bold" />
+                  </span>
+                )}
                 <span className="relative mt-auto mb-1.5 block h-[22px] w-full">
                   {items.map((b) => {
                     const lane = laneOf.get(b.id) ?? 0
@@ -239,6 +250,12 @@ export function AgendaCalendar({
               {rates[selected] ?? plan?.baseCents ? formatRate((rates[selected] ?? plan?.baseCents)!) : 'Sem diária base'}
             </span>
             {rateOrigins[selected] === 'SUGESTAO' && <span className="ml-2 text-xs font-semibold text-emerald-700">sugestão aplicada</span>}
+            {especiais[selected] && (
+              <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                <TrendUp size={13} weight="bold" /> {especiais[selected].nome} · +{especiais[selected].percentual}%
+                {especiais[selected].sugeridoCents && <> · sugestão {formatRate(especiais[selected].sugeridoCents!)}</>}
+              </span>
+            )}
           </span>
           <button
             type="button"

@@ -12,6 +12,8 @@ import { getConflicts, getUpcomingMovements } from '@/lib/agenda-server'
 import { todayISO } from '@/lib/agenda'
 import { ConflictCard } from '@/components/agenda/ConflictCard'
 import { formatFirstName } from '@/lib/utils'
+import { AlertasTarifa } from '@/components/agenda/AlertasTarifa'
+import { alertasAbertos } from '@/lib/alertas-tarifa'
 
 // Check-ins/check-outs vêm da Agenda (canais iCal + reservas diretas).
 // O painel também mostra guia do hóspede, sugestões, ocorrências e conflitos de datas.
@@ -41,11 +43,12 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
 
   const properties = await getAnfitriaoProperties(dbUser)
   const propertyIds = properties.map((p) => p.id)
-  const [summary, origin, conflicts, moves] = await Promise.all([
+  const [summary, origin, conflicts, moves, alertas] = await Promise.all([
     getOccurrenceSummary(dbUser),
     getRequestOrigin(),
     getConflicts(propertyIds),
     getUpcomingMovements(propertyIds, 0),
+    alertasAbertos(propertyIds, 5),
   ])
   const todayIso = todayISO()
   const checkinsToday = moves.filter((m) => m.kind === 'checkin' && m.date === todayIso).length
@@ -143,6 +146,8 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
           <h2 className="mb-3 flex items-center gap-2 pl-1 text-base font-extrabold">
             <AlertTriangle size={18} className="text-[#1A56DB]" /> Precisa da sua atenção
           </h2>
+          <AlertasTarifa alertas={alertas} agendaHref={agendaHref} showProperty={properties.length > 1} />
+
           {conflicts.length > 0 && (
             <div className="mb-3 space-y-2">
               {conflicts.map((c) => (

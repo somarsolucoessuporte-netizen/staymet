@@ -9,6 +9,10 @@ import { AgendaCalendar } from '@/components/agenda/AgendaCalendar'
 import { ConflictCard } from '@/components/agenda/ConflictCard'
 import { PropertyChips } from '@/components/agenda/PropertyChips'
 import { SyncNowButton } from '@/components/agenda/SyncNowButton'
+import { AlertasTarifa } from '@/components/agenda/AlertasTarifa'
+import { alertasAbertos } from '@/lib/alertas-tarifa'
+import { noitesEspeciaisDoImovel } from '@/lib/datas-especiais/server'
+import { valorSugerido } from '@/lib/datas-especiais/calendario'
 
 const monthFmt = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1)
@@ -50,7 +54,8 @@ export default async function AgendaPage({
   const gridStart = addDays(`${month}-01`, -7)
   const gridEnd = addDays(`${shiftMonth(month, 1)}-01`, 7)
 
-  const [rows, conflicts, moves, channels, plans, nights] = await Promise.all([
+  const local = await prisma.property.findUnique({ where: { id: selected.id }, select: { state: true, ibgeCode: true, city: true } })
+  const [rows, conflicts, moves, channels, plans, nights, especiais, alertas] = await Promise.all([
     prisma.booking.findMany({
       where: {
         propertyId: selected.id,
@@ -70,7 +75,18 @@ export default async function AgendaPage({
     prisma.$queryRaw<RatePlan[]>`SELECT "baseCents", adjustments FROM "AgendaRatePlan" WHERE "propertyId" = ${selected.id}`,
     prisma.$queryRaw<{ day: string; cents: number; origem: string }[]>`SELECT to_char(night, 'YYYY-MM-DD') AS day, cents, origem
       FROM "AgendaNightRate" WHERE "propertyId" = ${selected.id} AND night BETWEEN ${gridStart}::date AND ${gridEnd}::date`,
+    noitesEspeciaisDoImovel(local ?? { state: null, ibgeCode: null }, gridStart, gridEnd).catch(() => new Map()),
+    alertasAbertos([selected.id]),
   ])
+  const alertNights = new Set<string>()
+  for (const a of alertas) for (let n = a.noiteInicio; n <= a.noiteFim; n = addDays(n, 1)) alertNights.add(n)
+  const baseCents = plans[0]?.baseCents
+  const especiaisDia = Object.fromEntries(
+    [...especiais.values()].map((n) => [
+      n.noite,
+      { nome: n.nome, percentual: n.percentual, sugeridoCents: baseCents ? valorSugerido(baseCents, n.percentual) : null, alerta: alertNights.has(n.noite) },
+    ]),
+  )
 
   const all = rows.map(serializeBooking)
   // Bloqueios-espelho de outras plataformas não aparecem (as datas já estão na reserva original)
@@ -111,6 +127,8 @@ export default async function AgendaPage({
         <SyncNowButton propertyId={selected.id} />
       </div>
 
+      <AlertasTarifa alertas={alertas} />
+
       {conflicts.length > 0 && (
         <div className="space-y-2">
           {conflicts.map((c) => <ConflictCard key={`${c.a.id}-${c.b.id}`} conflict={c} />)}
@@ -127,6 +145,7 @@ export default async function AgendaPage({
         plan={plans[0] ?? null}
         rates={Object.fromEntries(nights.map(({ day, cents }) => [day, cents]))}
         rateOrigins={Object.fromEntries(nights.map(({ day, origem }) => [day, origem]))}
+        especiais={especiaisDia}
         conflictIds={conflictIds}
         prevHref={hrefFor(selected.id, shiftMonth(month, -1))}
         nextHref={hrefFor(selected.id, shiftMonth(month, 1))}
