@@ -49,3 +49,28 @@ export async function marcarAlertaAtendimentoVisto(id: string): Promise<string> 
   refresh()
   return 'Marcado como visto.'
 }
+
+const ETAPAS_VALIDAS = ['CONFIRMACAO', 'PRE_CHECKIN', 'CHEGADA', 'MEIO_ESTADIA', 'VESPERA_CHECKOUT', 'POS_CHECKOUT']
+
+export async function alternarEtapaJornada(propertyId: string, etapa: string, ativo: boolean): Promise<string> {
+  const user = await getCurrentDbUser()
+  if (!user || !(await canManageAgenda(user, propertyId))) return 'Sem permissão para este imóvel.'
+  if (!ETAPAS_VALIDAS.includes(etapa)) return 'Etapa inválida.'
+  await prisma.jornadaEtapaConfig.upsert({
+    where: { propertyId_etapa: { propertyId, etapa } },
+    update: { ativo },
+    create: { propertyId, etapa, ativo },
+  })
+  refresh()
+  return ativo ? 'Etapa ligada.' : 'Etapa desligada.'
+}
+
+/** O anfitrião colou o texto no chat do canal: tira o item da lista */
+export async function marcarEnvioManual(bookingId: string, etapa: string): Promise<string> {
+  const user = await getCurrentDbUser()
+  const envio = await prisma.jornadaEnvio.findUnique({ where: { bookingId_etapa: { bookingId, etapa } }, include: { booking: { select: { propertyId: true } } } })
+  if (!user || !envio || !(await canManageAgenda(user, envio.booking.propertyId))) return 'Sem permissão.'
+  await prisma.jornadaEnvio.update({ where: { id: envio.id }, data: { status: 'MANUAL' } })
+  refresh()
+  return 'Marcado como enviado pelo chat do canal.'
+}

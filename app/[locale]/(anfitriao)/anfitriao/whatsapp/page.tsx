@@ -1,9 +1,10 @@
-import { WhatsappLogo, Robot, Key, WarningCircle } from '@phosphor-icons/react/ssr'
+import { WhatsappLogo, Robot, Key, WarningCircle, Path } from '@phosphor-icons/react/ssr'
 import { prisma } from '@/lib/prisma'
 import { getCurrentDbUser } from '@/lib/guia-access'
 import { listAgendaProperties } from '@/lib/agenda-server'
 import { PropertyChips } from '@/components/agenda/PropertyChips'
-import { AgenteSwitch, AlertaAtendimentoVisto, TokenHub } from '@/components/anfitriao/WhatsappControles'
+import { AgenteSwitch, AlertaAtendimentoVisto, EtapaSwitch, TextoCanal, TokenHub } from '@/components/anfitriao/WhatsappControles'
+import { ETAPAS, textoChatCanal } from '@/lib/jornada'
 
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -28,11 +29,21 @@ export default async function WhatsappPage({
     return <div className="p-4 pt-6 text-sm text-[#64748B]">Você ainda não está vinculado a nenhum imóvel.</div>
   }
   const selected = properties.find((p) => p.id === propertyId) ?? properties[0]
-  const [cfg, alertas, tokens] = await Promise.all([
+  const [cfg, alertas, tokens, etapasCfg, semTelefone, modelos] = await Promise.all([
     prisma.imovelWhatsapp.findUnique({ where: { propertyId: selected.id } }),
     prisma.alertaAtendimento.findMany({ where: { propertyId: selected.id, status: 'ABERTO' }, orderBy: { createdAt: 'desc' }, take: 20 }),
     prisma.integracaoHub.findMany({ where: { userId: dbUser.id, ativo: true }, orderBy: { createdAt: 'desc' } }),
+    prisma.jornadaEtapaConfig.findMany({ where: { propertyId: selected.id } }),
+    prisma.jornadaEnvio.findMany({
+      where: { status: 'SEM_TELEFONE', booking: { propertyId: selected.id } },
+      include: { booking: { select: { guestName: true, source: true, startDate: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    }),
+    prisma.modeloMensagem.findMany({ orderBy: [{ etapa: 'asc' }, { idioma: 'asc' }] }),
   ])
+  const ligada = (etapa: string) => etapasCfg.some((c) => c.etapa === etapa && c.ativo)
+  const whatsappAnfitriao = cfg?.numeroConectado ?? dbUser.phone ?? null
   const status = cfg?.statusConexao ? STATUS[cfg.statusConexao] : null
   const base = `/${locale}/anfitriao/whatsapp`
 
@@ -89,6 +100,51 @@ export default async function WhatsappPage({
           </span>
         </span>
         <AgenteSwitch propertyId={selected.id} ativo={cfg?.agenteAtivo ?? false} />
+      </section>
+
+      <section className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-black/5">
+        <h2 className="flex items-center gap-2 text-base font-extrabold"><Path size={20} /> Jornada automática da reserva</h2>
+        <p className="text-xs text-[#64748B]">
+          Mensagens automáticas para cada reserva deste imóvel. Cada etapa começa desligada. Só são enviadas com o agente ligado e com
+          o modelo de mensagem aprovado pela Meta (hoje todos estão em rascunho: nada é enviado).
+        </p>
+        <ul className="divide-y divide-[#F1F5F9]">
+          {ETAPAS.map((e) => (
+            <li key={e.etapa} className="flex items-center justify-between gap-3 py-2">
+              <span>
+                <span className="block text-sm font-semibold">{e.label}</span>
+                <span className="block text-xs text-[#64748B]">{e.quando}</span>
+              </span>
+              <EtapaSwitch propertyId={selected.id} etapa={e.etapa} ativo={ligada(e.etapa)} />
+            </li>
+          ))}
+        </ul>
+        {semTelefone.length > 0 && (
+          <div className="space-y-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
+            <p className="text-sm font-semibold text-amber-900">Reservas sem telefone: cole no chat do canal</p>
+            {semTelefone.map((s) => {
+              const texto = textoChatCanal({ hospede: s.booking.guestName, imovel: selected.name, whatsappAnfitriao })
+              return (
+                <div key={s.id} className="text-xs">
+                  <p className="font-semibold">{s.booking.guestName ?? 'Hóspede'} · {s.booking.source} · {ETAPAS.find((e) => e.etapa === s.etapa)?.label}</p>
+                  {texto ? <TextoCanal texto={texto} bookingId={s.bookingId} etapa={s.etapa} /> : <p>Cadastre seu WhatsApp no perfil para gerar o link.</p>}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        <details className="text-xs">
+          <summary className="cursor-pointer font-semibold">Modelos de mensagem (pt-BR, en, es)</summary>
+          <ul className="mt-2 space-y-2">
+            {modelos.map((m) => (
+              <li key={m.id} className="rounded-xl bg-[#F8FAFC] p-2">
+                <span className="font-mono font-semibold">{m.nomeMeta}</span> · {m.idioma} ·{' '}
+                <span className={m.status === 'APROVADO' ? 'text-emerald-700' : 'text-amber-700'}>{m.status === 'RASCUNHO' ? 'Rascunho (não enviado à Meta)' : m.status}</span>
+                <p className="mt-1 text-[#334155]">{m.corpo}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
 
       <section className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-black/5">

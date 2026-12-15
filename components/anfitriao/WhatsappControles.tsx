@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useToast } from '@/components/ui/toast'
-import { alternarAgente, gerarTokenHub, marcarAlertaAtendimentoVisto, revogarTokenHub } from '@/lib/actions/whatsapp'
+import { alternarAgente, alternarEtapaJornada, gerarTokenHub, marcarAlertaAtendimentoVisto, marcarEnvioManual, revogarTokenHub } from '@/lib/actions/whatsapp'
 
 export function AgenteSwitch({ propertyId, ativo }: { propertyId: string; ativo: boolean }) {
   const [busy, start] = useTransition()
@@ -84,5 +84,41 @@ export function AlertaAtendimentoVisto({ id }: { id: string }) {
     >
       Marcar como visto
     </button>
+  )
+}
+
+export function EtapaSwitch({ propertyId, etapa, ativo }: { propertyId: string; etapa: string; ativo: boolean }) {
+  const [busy, start] = useTransition()
+  const { toast } = useToast()
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ativo}
+      disabled={busy}
+      onClick={() => start(async () => toast({ title: await alternarEtapaJornada(propertyId, etapa, !ativo) }))}
+      className={`relative h-6 w-10 shrink-0 rounded-full transition ${ativo ? 'bg-emerald-600' : 'bg-gray-300'} disabled:opacity-60`}
+    >
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${ativo ? 'left-[1.125rem]' : 'left-0.5'}`} />
+      <span className="sr-only">Ligar etapa</span>
+    </button>
+  )
+}
+
+export function TextoCanal({ texto, bookingId, etapa }: { texto: string; bookingId: string; etapa: string }) {
+  const [busy, start] = useTransition()
+  const { toast } = useToast()
+  return (
+    <div className="space-y-2">
+      <p className="rounded-xl bg-[#F8FAFC] p-2 text-xs">{texto}</p>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => navigator.clipboard?.writeText(texto).then(() => toast({ title: 'Texto copiado' }))} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
+          Copiar texto
+        </button>
+        <button type="button" disabled={busy} onClick={() => start(async () => toast({ title: await marcarEnvioManual(bookingId, etapa) }))} className="rounded-lg bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold">
+          Já colei no chat
+        </button>
+      </div>
+    </div>
   )
 }

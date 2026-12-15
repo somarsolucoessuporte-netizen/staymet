@@ -222,3 +222,37 @@ Somar - Disparo de Campanhas WhatsApp (1min), fabrica-error-handler, fabrica-rea
   vínculo ativo + agente ligado no imóvel. Sem elas, nenhum cliente atual do Hub é afetado (a checagem do env acontece antes de
   qualquer consulta).
 - Validação: type-check, 2007 testes existentes do Hub e build verdes.
+
+---
+
+## FASE 7 — Jornada automática da reserva
+
+- **Etapas por imóvel** (tela WhatsApp › "Jornada automática da reserva", cada uma **desligada por padrão**): Confirmação
+  (reserva nova, até 2 dias depois de entrar na agenda), Pré-check-in D-3 (horário de chegada, pessoas, placa, documentos),
+  Dia da chegada (instruções, localização, link do guia), Meio da estadia ("tudo certo?", estadias ≥ 3 noites), Véspera do
+  check-out, Pós check-out (avaliação, reaproveitando `/guia/[id]/avaliar`).
+- **Tabelas** (`add_jornada.sql`, aplicada): `JornadaEtapaConfig` (imóvel × etapa, ativo=false), `ModeloMensagem`
+  (18 modelos: 6 etapas × pt_BR/en/es, **status RASCUNHO**), `JornadaEnvio` (uma linha por reserva × etapa: idempotência).
+- **API**: `GET /api/integracao/hub/jornada` (mensagens que vencem hoje, com modelo no idioma pelo DDI do telefone e parâmetros
+  preenchidos com dados reais) e `POST /api/integracao/hub/jornada` (registra ENVIADO / SEM_TELEFONE / FALHOU).
+- **Agendamento pelo mecanismo do Hub**: Vercel Cron `/api/cron/anfitriao-jornada` (`0 13 * * *` = 10h Fortaleza), commit no
+  `central_somar`. Envia **somente** modelo com status `APPROVED` em `message_templates` do tenant e respeita opt-out. Trava
+  própria `ANFITRIAO_JORNADA_ATIVO` (ausente = a rota responde `desligado` sem consultar nada) + as travas do agente.
+- **Nada foi submetido à Meta nem enviado.** Os modelos precisam ser criados no Hub (Modelos de mensagem) com o mesmo nome e
+  idioma e aprovados pela Meta; depois, marcar `APROVADO` em `ModeloMensagem` (só informativo no painel).
+- **Sem telefone** (reservas Airbnb/Booking pelo iCal não trazem telefone): o Hub registra `SEM_TELEFONE` e a tela mostra um texto
+  curto com link `wa.me` do WhatsApp do anfitrião para colar no chat do canal ("Copiar texto" / "Já colei no chat").
+
+### Modelos (categoria UTILITY; variáveis {{n}} na ordem da coluna `variaveis`)
+
+| Nome Meta | Variáveis | pt_BR |
+|---|---|---|
+| am_confirmacao | nome, imóvel, entrada, hora check-in, saída, hora check-out | Olá, {{1}}! Sua reserva em {{2}} está confirmada: entrada em {{3}} a partir das {{4}} e saída em {{5}} até as {{6}}. Qualquer dúvida, é só responder esta mensagem. |
+| am_pre_checkin | nome, imóvel | Olá, {{1}}! Faltam 3 dias para sua chegada em {{2}}. Para deixarmos tudo pronto, responda por favor: horário previsto de chegada, número de pessoas, placa do carro (se houver) e nome completo e documento de cada hóspede. |
+| am_chegada | nome, imóvel, hora check-in, localização, guia | Bem-vindo(a), {{1}}! Hoje é o dia da sua chegada em {{2}}. Check-in a partir das {{3}}. Localização: {{4}}. Guia da casa com Wi-Fi, regras e dicas: {{5}} |
+| am_meio_estadia | nome, imóvel | Olá, {{1}}! Está tudo certo na {{2}}? Se precisar de alguma coisa, é só responder esta mensagem. |
+| am_vespera_checkout | nome, imóvel, hora check-out, guia | Olá, {{1}}! Amanhã é o dia da sua saída da {{2}}, até as {{3}}. As orientações de saída estão no guia: {{4}}. Obrigado pela estadia! |
+| am_pos_checkout | imóvel, nome, link avaliar | Obrigado pela estadia na {{1}}, {{2}}! Sua avaliação ajuda muito: {{3}} |
+
+As versões **en** e **es** estão na tabela `ModeloMensagem` e visíveis na tela WhatsApp (seção "Modelos de mensagem").
+Custo: cada modelo enviado é cobrado pela Meta por conversa iniciada (categoria utilidade) — entra no preço do plano.

@@ -154,7 +154,7 @@ model Property {
   financeNotes     String?
 
   ownerId            String
-  owner              User                @relation("PropertyOwner", fields: [ownerId], references: [id])
+  owner              User                 @relation("PropertyOwner", fields: [ownerId], references: [id])
   users              PropertyUser[]
   reservations       Reservation[]
   tasks              Task[]
@@ -172,6 +172,7 @@ model Property {
   alertasTarifa      AlertaTarifa[]
   whatsapp           ImovelWhatsapp?
   alertasAtendimento AlertaAtendimento[]
+  JornadaEtapaConfig JornadaEtapaConfig[]
 }
 
 model AgendaRatePlan {
@@ -512,6 +513,8 @@ model Booking {
   createdById String?
   createdBy   User?            @relation("BookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
+  jornadaEnvios JornadaEnvio[]
+
   @@unique([channelId, externalUid])
   @@index([propertyId, startDate])
 }
@@ -659,4 +662,49 @@ model AlertaAtendimento {
   integracao   IntegracaoHub? @relation(fields: [integracaoId], references: [id], onDelete: SetNull)
 
   @@index([propertyId, status])
+}
+
+// ─── Jornada automática da reserva ───
+
+/// Etapa da jornada por imóvel (CONFIRMACAO, PRE_CHECKIN, CHEGADA, MEIO_ESTADIA, VESPERA_CHECKOUT, POS_CHECKOUT). Padrão desligado.
+model JornadaEtapaConfig {
+  propertyId String
+  etapa      String
+  ativo      Boolean  @default(false)
+  horario    String   @default("10:00")
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, etapa])
+}
+
+/// Modelos de mensagem (templates da Meta) por etapa e idioma. status: RASCUNHO | ENVIADO_META | APROVADO | REJEITADO
+model ModeloMensagem {
+  id        String   @id
+  etapa     String
+  idioma    String
+  nomeMeta  String
+  categoria String   @default("UTILITY")
+  corpo     String
+  variaveis Json     @default("[]")
+  status    String   @default("RASCUNHO")
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([etapa, idioma])
+}
+
+/// Registro por reserva e etapa (idempotência). status: ENVIADO | SEM_TELEFONE | FALHOU | MANUAL
+model JornadaEnvio {
+  id        String   @id @default(cuid())
+  etapa     String
+  status    String
+  canal     String   @default("WHATSAPP")
+  detalhe   String?
+  createdAt DateTime @default(now())
+
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, etapa])
 }
