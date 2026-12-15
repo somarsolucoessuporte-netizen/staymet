@@ -46,7 +46,7 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
 
   const properties = await getAnfitriaoProperties(dbUser)
   const propertyIds = properties.map((p) => p.id)
-  const [summary, origin, conflicts, moves, alertas, pendentes] = await Promise.all([
+  const [summary, origin, conflicts, moves, alertas, pendentes, atendimento] = await Promise.all([
     getOccurrenceSummary(dbUser),
     getRequestOrigin(),
     getConflicts(propertyIds),
@@ -55,6 +55,7 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
     prisma.property
       .findMany({ where: { id: { in: propertyIds } }, select: { ibgeCode: true, city: true } })
       .then(eventosPendentes),
+    prisma.alertaAtendimento.count({ where: { propertyId: { in: propertyIds }, status: 'ABERTO' } }),
   ])
   const todayIso = todayISO()
   const checkinsToday = moves.filter((m) => m.kind === 'checkin' && m.date === todayIso).length
@@ -154,6 +155,16 @@ export default async function AnfitriaoDashboardPage({ params }: { params: Promi
           </h2>
           <AlertasTarifa alertas={alertas} agendaHref={agendaHref} showProperty={properties.length > 1} />
           <EventosIaRevisao eventos={pendentes} />
+          {atendimento > 0 && (
+            <Link href={`/${locale}/anfitriao/whatsapp`} className="mb-3 flex items-center justify-between rounded-3xl bg-red-600 p-4 text-sm font-semibold text-white">
+              <span>WhatsApp: {atendimento} {atendimento === 1 ? 'conversa precisa' : 'conversas precisam'} de você</span>
+              <ChevronRight size={18} />
+            </Link>
+          )}
+          <Link href={`/${locale}/anfitriao/whatsapp`} className="mb-3 flex items-center justify-between rounded-3xl bg-white p-4 text-sm font-semibold ring-1 ring-black/5">
+            <span>WhatsApp e agente de atendimento</span>
+            <ChevronRight size={18} className="text-[#94A3B8]" />
+          </Link>
 
           {conflicts.length > 0 && (
             <div className="mb-3 space-y-2">

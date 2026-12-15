@@ -113,6 +113,7 @@ model User {
   createdMagicLinks   MagicLink[]       @relation("MagicLinkCreator")
   createdExpenses     Expense[]         @relation("ExpenseCreator")
   createdBookings     Booking[]         @relation("BookingCreator")
+  IntegracaoHub       IntegracaoHub[]
 }
 
 model Property {
@@ -152,23 +153,25 @@ model Property {
   paymentDay       Int      @default(10) // dia do repasse
   financeNotes     String?
 
-  ownerId       String
-  owner         User              @relation("PropertyOwner", fields: [ownerId], references: [id])
-  users         PropertyUser[]
-  reservations  Reservation[]
-  tasks         Task[]
-  occurrences   Occurrence[]
-  inventory     InventoryItem[]
-  partners      PropertyPartner[]
-  inspections   Inspection[]
-  expenses      Expense[]
-  statements    OwnerStatement[]
-  bookings      Booking[]
-  channels      CalendarChannel[]
-  ratePlan      AgendaRatePlan?
-  nightRates    AgendaNightRate[]
-  guideEvents   GuideEvent[]
-  alertasTarifa AlertaTarifa[]
+  ownerId            String
+  owner              User                @relation("PropertyOwner", fields: [ownerId], references: [id])
+  users              PropertyUser[]
+  reservations       Reservation[]
+  tasks              Task[]
+  occurrences        Occurrence[]
+  inventory          InventoryItem[]
+  partners           PropertyPartner[]
+  inspections        Inspection[]
+  expenses           Expense[]
+  statements         OwnerStatement[]
+  bookings           Booking[]
+  channels           CalendarChannel[]
+  ratePlan           AgendaRatePlan?
+  nightRates         AgendaNightRate[]
+  guideEvents        GuideEvent[]
+  alertasTarifa      AlertaTarifa[]
+  whatsapp           ImovelWhatsapp?
+  alertasAtendimento AlertaAtendimento[]
 }
 
 model AgendaRatePlan {
@@ -600,5 +603,60 @@ model AlertaTarifa {
   dataEspecial   DataEspecial? @relation(fields: [dataEspecialId], references: [id], onDelete: SetNull)
 
   @@unique([propertyId, nome, noiteInicio])
+  @@index([propertyId, status])
+}
+
+// ─── Integração com o Somar Hub (WhatsApp + agente) ───
+
+/// Token por conta para o Hub consultar /api/integracao/hub/*. Só o hash fica no banco.
+/// Escopo: os imóveis que o dono do token gerencia (mesma regra da Agenda).
+model IntegracaoHub {
+  id           String    @id @default(cuid())
+  nome         String
+  tokenHash    String    @unique
+  tokenPrefixo String
+  ativo        Boolean   @default(true)
+  hubTenantId  String?
+  createdAt    DateTime  @default(now())
+  ultimoUsoEm  DateTime?
+  revogadoEm   DateTime?
+
+  userId  String
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertas AlertaAtendimento[]
+
+  @@index([userId])
+}
+
+/// WhatsApp por imóvel: agente liga/desliga (padrão desligado) e status da conexão informado pelo Hub
+model ImovelWhatsapp {
+  propertyId         String    @id
+  agenteAtivo        Boolean   @default(false)
+  numeroConectado    String?
+  statusConexao      String? // CONECTADO | DESCONECTADO | PENDENTE
+  statusAtualizadoEm DateTime?
+  updatedAt          DateTime  @default(now()) @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+/// Alerta do atendimento WhatsApp no painel: HANDOFF (agente não soube/pediu humano), RECLAMACAO, INSATISFACAO
+model AlertaAtendimento {
+  id              String    @id @default(cuid())
+  tipo            String
+  resumo          String
+  hospedeNome     String?
+  hospedeTelefone String?
+  conversaRef     String?
+  status          String    @default("ABERTO") // ABERTO | VISTO
+  vistoEm         DateTime?
+  vistoPorId      String?
+  createdAt       DateTime  @default(now())
+
+  propertyId   String?
+  property     Property?      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  integracaoId String?
+  integracao   IntegracaoHub? @relation(fields: [integracaoId], references: [id], onDelete: SetNull)
+
   @@index([propertyId, status])
 }
