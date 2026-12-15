@@ -1,9 +1,9 @@
-import { WhatsappLogo, Robot, Key, WarningCircle, Path, CalendarCheck } from '@phosphor-icons/react/ssr'
+import { WhatsappLogo, Robot, Key, WarningCircle, Path, CalendarCheck, Broom } from '@phosphor-icons/react/ssr'
 import { prisma } from '@/lib/prisma'
 import { getCurrentDbUser } from '@/lib/guia-access'
 import { listAgendaProperties } from '@/lib/agenda-server'
 import { PropertyChips } from '@/components/agenda/PropertyChips'
-import { AgenteSwitch, AlertaAtendimentoVisto, EtapaSwitch, TextoCanal, TokenHub } from '@/components/anfitriao/WhatsappControles'
+import { AgenteSwitch, AlertaAtendimentoVisto, AvisoLimpezaForm, EtapaSwitch, TextoCanal, TokenHub } from '@/components/anfitriao/WhatsappControles'
 import { ETAPAS, textoChatCanal } from '@/lib/jornada'
 
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })
@@ -37,18 +37,19 @@ export default async function WhatsappPage({
     return <div className="p-4 pt-6 text-sm text-[#64748B]">Você ainda não está vinculado a nenhum imóvel.</div>
   }
   const selected = properties.find((p) => p.id === propertyId) ?? properties[0]
-  const [cfg, alertas, tokens, etapasCfg, semTelefone, modelos] = await Promise.all([
+  const [cfg, alertas, tokens, etapasCfg, semTelefone, modelos, prestadores] = await Promise.all([
     prisma.imovelWhatsapp.findUnique({ where: { propertyId: selected.id } }),
     prisma.alertaAtendimento.findMany({ where: { propertyId: selected.id, status: 'ABERTO' }, orderBy: { createdAt: 'desc' }, take: 20 }),
     prisma.integracaoHub.findMany({ where: { userId: dbUser.id, ativo: true }, orderBy: { createdAt: 'desc' } }),
     prisma.jornadaEtapaConfig.findMany({ where: { propertyId: selected.id } }),
     prisma.jornadaEnvio.findMany({
-      where: { status: 'SEM_TELEFONE', booking: { propertyId: selected.id } },
+      where: { status: 'SEM_TELEFONE', etapa: { not: 'AVISO_LIMPEZA' }, booking: { propertyId: selected.id } },
       include: { booking: { select: { guestName: true, source: true, startDate: true } } },
       orderBy: { createdAt: 'desc' },
       take: 10,
     }),
     prisma.modeloMensagem.findMany({ orderBy: [{ etapa: 'asc' }, { idioma: 'asc' }] }),
+    prisma.propertyUser.findMany({ where: { propertyId: selected.id, role: 'PRESTADOR', active: true }, include: { user: { select: { id: true, name: true, phone: true } } } }),
   ])
   const ligada = (etapa: string) => etapasCfg.some((c) => c.etapa === etapa && c.ativo)
   const whatsappAnfitriao = cfg?.numeroConectado ?? dbUser.phone ?? null
@@ -97,6 +98,20 @@ export default async function WhatsappPage({
           A conexão do seu número com a Meta é feita no Somar Hub (botão “Conectar WhatsApp”), com o seu próprio número. O status aparece aqui
           automaticamente depois que o Hub estiver vinculado com o token abaixo.
         </p>
+      </section>
+
+      <section className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-black/5">
+        <h2 className="flex items-center gap-2 text-base font-extrabold"><Broom size={20} /> Aviso de limpeza</h2>
+        <p className="text-xs text-[#64748B]">
+          No dia do check-out o prestador recebe pelo WhatsApp o horário de saída e a próxima entrada (modelo am_aviso_limpeza, precisa de
+          aprovação da Meta). Fotos e relatos que o prestador mandar viram ocorrência.
+        </p>
+        <AvisoLimpezaForm
+          propertyId={selected.id}
+          ativo={cfg?.avisoLimpezaAtivo ?? false}
+          prestadorId={cfg?.prestadorLimpezaId ?? ''}
+          prestadores={prestadores.map((p) => ({ id: p.user.id, nome: p.user.name, temTelefone: !!p.user.phone }))}
+        />
       </section>
 
       <a href={`${base}/reservas?propertyId=${selected.id}`} className="flex items-center justify-between rounded-3xl bg-white p-4 text-sm font-bold ring-1 ring-black/5">

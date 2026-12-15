@@ -283,21 +283,24 @@ Custo: cada modelo enviado é cobrado pela Meta por conversa iniciada (categoria
 
 ---
 
-## FASE 9 — Operação via WhatsApp (PARCIAL — execução interrompida por limite de uso)
+## FASE 9 — Operação via WhatsApp
 
-Feito (migração `add_operacao_whatsapp.sql`, aplicada, só acrescenta):
-- `ImovelWhatsapp.avisoLimpezaAtivo` (padrão false) + `prestadorLimpezaId` (prestador de limpeza vinculado).
-- Ficha do hóspede em `Booking`: `horarioChegada`, `placaVeiculo`, `acompanhantes` (JSON preparado para FNRH:
-  nome, documentoTipo, documentoNumero, nascimento, nacionalidade), `fichaAtualizadaEm`.
-- Modelo `am_aviso_limpeza` (pt_BR, RASCUNHO) em `ModeloMensagem`.
-- Detecção de insatisfação → alerta imediato no painel + handoff: já entregue na Fase 6 (marcador INSATISFACAO).
-- Relatos do hóspede pelo WhatsApp → ocorrência: já entregue na Fase 6 (`POST /ocorrencias`, marcador OCORRENCIA).
+Migração `add_operacao_whatsapp.sql` (aplicada; só acrescenta).
 
-Pendente (código ainda não escrito):
-- Etapa `AVISO_LIMPEZA` na rota `/jornada` (dia do check-out, telefone do prestador) e tela para escolher o prestador e ligar o aviso.
-- Identificar contato do prestador (`/contato?telefone=`) no Hub e registrar relatos/fotos como ocorrência origem PRESTADOR
-  (passar `mediaUrl` do pipeline para `processAnfitriaoReply` e anexar em `fotos`).
-- Marcadores de ficha (chegada/placa/acompanhantes) no agente + rota `/ficha` + exibição ao dono.
-- Pular o pedido de avaliação (POS_CHECKOUT) quando houver alerta de insatisfação aberto do mesmo hóspede.
-
+- **Aviso ao prestador de limpeza** (tela WhatsApp › "Aviso de limpeza", **desligado por padrão**, por imóvel): escolhe-se o
+  prestador vinculado ao imóvel (Equipe, papel PRESTADOR, com telefone). No dia do check-out a rota `/jornada` inclui a etapa
+  `AVISO_LIMPEZA` (horário de saída + próxima entrada) e o cron do Hub envia o modelo `am_aviso_limpeza` (pt_BR, RASCUNHO:
+  precisa de aprovação da Meta; até lá nada sai).
+- **Fotos e relatos pelo WhatsApp viram ocorrência**: `GET /api/integracao/hub/contato` identifica se o número é de um
+  prestador dos imóveis com agente ligado; o agente entra em "modo prestador" (sem dados de hóspedes nem valores) e registra
+  relatos como `Occurrence` origem PRESTADOR. Hóspede: origem HOSPEDE (Fase 6). A foto recebida (cópia já guardada pelo Hub no
+  Storage) vai anexada em `photos` (pipeline passa `mediaUrl` ao gancho do Anfitrião).
+- **Ficha do hóspede** (pré-check-in): marcadores `[[ANFITRIAO_CHEGADA: HH:MM | placa | pessoas]]` e
+  `[[ANFITRIAO_HOSPEDE: nome | tipo doc | número | nascimento | nacionalidade]]` → `POST /api/integracao/hub/ficha` → salvo na
+  reserva (`Booking.horarioChegada`, `placaVeiculo`, `acompanhantes` JSON com campos da FNRH, `fichaAtualizadaEm`). O dono vê em
+  "Reserva direta, extras e Pix" › "Fichas dos hóspedes". **Atenção LGPD**: documentos são dados pessoais; ficam só no banco do
+  Anfitrião Manage. **Risco**: se a sincronização iCal recriar a reserva (mudança de UID no canal), a ficha fica na reserva antiga.
+- **Insatisfação → alerta imediato** (Fase 6: marcador INSATISFACAO → `AlertaAtendimento` + IA pausada + aviso à equipe) e,
+  agora, **o pedido de avaliação (POS_CHECKOUT) não é enviado** a quem reclamou/ficou insatisfeito nos últimos 30 dias.
+- Envio do FNRH ao governo: **não implementado** (pendência; campos prontos).
 ## FASE 10 — Documentação final: PENDENTE (lista consolidada de chaves, ações humanas, flags e reversão).

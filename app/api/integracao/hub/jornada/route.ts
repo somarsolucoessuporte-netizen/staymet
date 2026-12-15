@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { autenticarHub, erro, imoveisComAgente } from '@/lib/integracao-hub/auth'
-import { ETAPAS, idiomaPorTelefone, pendentesJornada } from '@/lib/jornada'
+import { ETAPAS_REGISTRAVEIS, idiomaPorTelefone, pendentesJornada, pendentesLimpeza } from '@/lib/jornada'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,11 +12,11 @@ export async function GET(req: Request) {
   const ctx = await autenticarHub(req)
   if (ctx instanceof NextResponse) return ctx
   const ids = await imoveisComAgente(ctx)
-  const pendentes = await pendentesJornada(ids)
+  const pendentes = [...(await pendentesJornada(ids)), ...(await pendentesLimpeza(ids))]
   const modelos = await prisma.modeloMensagem.findMany()
   return NextResponse.json(
     pendentes.map((p) => {
-      const idioma = idiomaPorTelefone(p.telefone)
+      const idioma = p.etapa === 'AVISO_LIMPEZA' ? 'pt_BR' : idiomaPorTelefone(p.telefone)
       const m = modelos.find((x) => x.etapa === p.etapa && x.idioma === idioma) ?? modelos.find((x) => x.etapa === p.etapa && x.idioma === 'pt_BR')
       const vars = (m?.variaveis as string[] | undefined) ?? []
       return {
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   if (ctx instanceof NextResponse) return ctx
   const b = (await req.json().catch(() => null)) as { bookingId?: string; etapa?: string; status?: string; detalhe?: string } | null
   const status = ['ENVIADO', 'SEM_TELEFONE', 'FALHOU'].includes(b?.status ?? '') ? b!.status! : null
-  if (!b?.bookingId || !ETAPAS.some((e) => e.etapa === b.etapa) || !status) return erro(400, 'invalid_body')
+  if (!b?.bookingId || !ETAPAS_REGISTRAVEIS.includes(b.etapa ?? '') || !status) return erro(400, 'invalid_body')
   const ids = await imoveisComAgente(ctx)
   const booking = await prisma.booking.findFirst({ where: { id: b.bookingId, propertyId: { in: ids } }, select: { id: true } })
   if (!booking) return erro(404, 'not_found')

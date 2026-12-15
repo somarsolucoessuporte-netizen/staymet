@@ -1,4 +1,4 @@
-import { CalendarCheck, Gift } from '@phosphor-icons/react/ssr'
+import { CalendarCheck, Gift, IdentificationCard } from '@phosphor-icons/react/ssr'
 import { prisma } from '@/lib/prisma'
 import { getCurrentDbUser } from '@/lib/guia-access'
 import { listAgendaProperties } from '@/lib/agenda-server'
@@ -27,12 +27,17 @@ export default async function ReservasWhatsappPage({
   const properties = await listAgendaProperties(dbUser)
   if (properties.length === 0) return <div className="p-4 pt-6 text-sm text-[#64748B]">Você ainda não está vinculado a nenhum imóvel.</div>
   const selected = properties.find((p) => p.id === propertyId) ?? properties[0]
-  const [cfg, extras, parceiros, preReservas, pedidos] = await Promise.all([
+  const [cfg, extras, parceiros, preReservas, pedidos, fichas] = await Promise.all([
     prisma.imovelWhatsapp.findUnique({ where: { propertyId: selected.id } }),
     prisma.extraImovel.findMany({ where: { propertyId: selected.id }, include: { partner: { select: { name: true } } }, orderBy: { createdAt: 'asc' } }),
     prisma.propertyPartner.findMany({ where: { propertyId: selected.id, partner: { active: true } }, include: { partner: { select: { id: true, name: true } } } }),
     prisma.preReserva.findMany({ where: { propertyId: selected.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
     prisma.pedidoExtra.findMany({ where: { propertyId: selected.id }, include: { extra: { select: { nome: true } } }, orderBy: { createdAt: 'desc' }, take: 20 }),
+    prisma.booking.findMany({
+      where: { propertyId: selected.id, status: 'CONFIRMADA', fichaAtualizadaEm: { not: null }, endDate: { gte: new Date(Date.now() - 7 * 86_400_000) } },
+      orderBy: { startDate: 'asc' },
+      take: 20,
+    }),
   ])
   const base = `/${locale}/anfitriao/whatsapp/reservas`
 
@@ -94,6 +99,30 @@ export default async function ReservasWhatsappPage({
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-black/5">
+        <h2 className="flex items-center gap-2 text-base font-extrabold"><IdentificationCard size={20} /> Fichas dos hóspedes</h2>
+        <p className="text-xs text-[#64748B]">Dados enviados no pré-check-in pelo WhatsApp (campos prontos para a FNRH). Dados pessoais: use só para a hospedagem.</p>
+        {fichas.length === 0 && <p className="text-sm text-[#64748B]">Nenhuma ficha recebida ainda.</p>}
+        {fichas.map((b) => {
+          const pessoas = (Array.isArray(b.acompanhantes) ? b.acompanhantes : []) as Array<{ nome: string; documentoTipo: string | null; documentoNumero: string | null; nascimento: string | null; nacionalidade: string | null }>
+          return (
+            <div key={b.id} className="space-y-1 rounded-2xl border border-[#E2E8F0] p-3 text-sm">
+              <p className="font-semibold">{b.guestName ?? 'Hóspede'} · {dm(b.startDate)} a {dm(b.endDate)}</p>
+              <p className="text-xs text-[#64748B]">
+                {[b.horarioChegada && `chegada ${b.horarioChegada}`, b.guestsCount && `${b.guestsCount} pessoas`, b.placaVeiculo && `placa ${b.placaVeiculo}`].filter(Boolean).join(' · ') || 'Sem dados de chegada'}
+              </p>
+              {pessoas.length > 0 && (
+                <ul className="text-xs">
+                  {pessoas.map((p, i) => (
+                    <li key={i}>{p.nome}{p.documentoNumero ? ` · ${p.documentoTipo ?? 'doc'} ${p.documentoNumero}` : ''}{p.nascimento ? ` · nasc. ${p.nascimento.split('-').reverse().join('/')}` : ''}{p.nacionalidade ? ` · ${p.nacionalidade}` : ''}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )
+        })}
       </section>
 
       <section className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-black/5">

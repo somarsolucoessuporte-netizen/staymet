@@ -74,3 +74,19 @@ export async function marcarEnvioManual(bookingId: string, etapa: string): Promi
   refresh()
   return 'Marcado como enviado pelo chat do canal.'
 }
+
+export async function salvarAvisoLimpeza(propertyId: string, fd: FormData): Promise<string> {
+  const user = await getCurrentDbUser()
+  if (!user || !(await canManageAgenda(user, propertyId))) return 'Sem permissão para este imóvel.'
+  const ativo = fd.get('ativo') === 'on'
+  const prestadorId = String(fd.get('prestadorId') ?? '') || null
+  if (prestadorId) {
+    const v = await prisma.propertyUser.findFirst({ where: { propertyId, userId: prestadorId, role: 'PRESTADOR', active: true } })
+    if (!v) return 'Prestador não está vinculado a este imóvel.'
+  }
+  if (ativo && !prestadorId) return 'Escolha o prestador de limpeza.'
+  const dados = { avisoLimpezaAtivo: ativo, prestadorLimpezaId: prestadorId }
+  await prisma.imovelWhatsapp.upsert({ where: { propertyId }, update: dados, create: { propertyId, ...dados } })
+  refresh()
+  return ativo ? 'Aviso de limpeza ligado.' : 'Aviso de limpeza desligado.'
+}

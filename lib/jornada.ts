@@ -2,7 +2,7 @@
 import { prisma } from '@/lib/prisma'
 import { addDays, dateToISO, isoToDate, nightsBetween, todayISO } from '@/lib/agenda'
 import { appUrl } from '@/lib/integracao-hub/dados'
-import { digitos, waMe } from '@/lib/telefone'
+import { digitos, mesmoTelefone, waMe } from '@/lib/telefone'
 
 export const ETAPAS = [
   { etapa: 'CONFIRMACAO', label: 'Confirmação da reserva', quando: 'até 2 dias depois de a reserva entrar na agenda', horario: '10:00' },
@@ -12,7 +12,8 @@ export const ETAPAS = [
   { etapa: 'VESPERA_CHECKOUT', label: 'Véspera do check-out', quando: 'na véspera da saída: horário e orientações', horario: '18:00' },
   { etapa: 'POS_CHECKOUT', label: 'Pós check-out', quando: 'no dia da saída, à tarde: pedido de avaliação no canal de origem', horario: '15:00' },
 ] as const
-export type Etapa = (typeof ETAPAS)[number]['etapa']
+export type Etapa = (typeof ETAPAS)[number]['etapa'] | 'AVISO_LIMPEZA'
+export const ETAPAS_REGISTRAVEIS = [...ETAPAS.map((e) => e.etapa), 'AVISO_LIMPEZA'] as string[]
 
 /** A etapa vence hoje para esta reserva? */
 export function etapaVence(etapa: Etapa, b: { entrada: string; saida: string; criadaEm: string }, hoje: string) {
@@ -29,6 +30,7 @@ export function etapaVence(etapa: Etapa, b: { entrada: string; saida: string; cr
     case 'VESPERA_CHECKOUT':
       return noites >= 2 && addDays(b.saida, -1) === hoje
     case 'POS_CHECKOUT':
+    case 'AVISO_LIMPEZA':
       return b.saida === hoje
   }
 }
@@ -64,6 +66,12 @@ export async function pendentesJornada(propertyIds: string[], hoje = todayISO())
       jornadaEnvios: { select: { etapa: true } },
     },
   })
+  // hóspede que reclamou/ficou insatisfeito não recebe pedido de avaliação automático (o dono resolve antes)
+  const queixas = await prisma.alertaAtendimento.findMany({
+    where: { propertyId: { in: props }, tipo: { in: ['INSATISFACAO', 'RECLAMACAO'] }, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
+    select: { propertyId: true, hospedeTelefone: true },
+  })
+  const reclamou = (propertyId: string, tel: string | null) => queixas.some((q) => q.propertyId === propertyId && mesmoTelefone(q.hospedeTelefone, tel))
   const out: MensagemPendente[] = []
   for (const r of reservas) {
     const b = { entrada: dateToISO(r.startDate), saida: dateToISO(r.endDate), criadaEm: dateToISO(r.createdAt) }
@@ -74,6 +82,7 @@ export async function pendentesJornada(propertyIds: string[], hoje = todayISO())
     for (const c of configs.filter((x) => x.propertyId === r.propertyId)) {
       const etapa = c.etapa as Etapa
       if (feitas.has(etapa) || !etapaVence(etapa, b, hoje)) continue
+      if (etapa === 'POS_CHECKOUT' && reclamou(r.propertyId, r.guestContact)) continue
       const tel = digitos(r.guestContact)
       out.push({
         bookingId: r.id,
@@ -117,4 +126,44 @@ export function idiomaPorTelefone(tel: string | null): 'pt_BR' | 'en' | 'es' {
   if (!d || d.length <= 11 || d.startsWith('55')) return 'pt_BR'
   if (ES.some((c) => d.startsWith(c))) return 'es'
   return 'en'
+}
+
+/** Aviso ao prestador de limpeza no dia do check-out (imóveis com aviso ligado e prestador com telefone) */
+export async function pendentesLimpeza(propertyIds: string[], hoje = todayISO()): Promise<MensagemPendente[]> {
+  if (propertyIds.length === 0) return []
+  const cfgs = await prisma.imovelWhatsapp.findMany({
+    where: { propertyId: { in: propertyIds }, avisoLimpezaAtivo: true, prestadorLimpezaId: { not: null } },
+    include: { prestadorLimpeza: { select: { name: true, phone: true } }, property: { select: { name: true, checkOutTime: true } } },
+  })
+  const out: MensagemPendente[] = []
+  for (const c of cfgs) {
+    const tel = digitos(c.prestadorLimpeza?.phone)
+    const saidas = await prisma.booking.findMany({
+      where: { propertyId: c.propertyId, status: 'CONFIRMADA', source: { not: 'BLOQUEIO' }, endDate: isoToDate(hoje) },
+      include: { jornadaEnvios: { select: { etapa: true } } },
+    })
+    for (const r of saidas) {
+      if (r.jornadaEnvios.some((e) => e.etapa === 'AVISO_LIMPEZA')) continue
+      const proxima = await prisma.booking.findFirst({
+        where: { propertyId: c.propertyId, status: 'CONFIRMADA', source: { not: 'BLOQUEIO' }, startDate: { gte: isoToDate(hoje) }, id: { not: r.id } },
+        orderBy: { startDate: 'asc' },
+        select: { startDate: true },
+      })
+      out.push({
+        bookingId: r.id,
+        propertyId: c.propertyId,
+        etapa: 'AVISO_LIMPEZA',
+        horario: '11:00',
+        telefone: tel.length >= 10 ? tel : null,
+        origem: r.source,
+        variaveis: {
+          prestador: (c.prestadorLimpeza?.name ?? '').split(' ')[0] || 'tudo bem',
+          imovel: c.property.name,
+          checkout: c.property.checkOutTime,
+          proxima: proxima ? dmy(dateToISO(proxima.startDate)) : 'sem entrada marcada',
+        },
+      })
+    }
+  }
+  return out
 }

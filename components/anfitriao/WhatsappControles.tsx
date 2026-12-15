@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useToast } from '@/components/ui/toast'
-import { alternarAgente, alternarEtapaJornada, gerarTokenHub, marcarAlertaAtendimentoVisto, marcarEnvioManual, revogarTokenHub } from '@/lib/actions/whatsapp'
+import { alternarAgente, alternarEtapaJornada, gerarTokenHub, marcarAlertaAtendimentoVisto, marcarEnvioManual, revogarTokenHub, salvarAvisoLimpeza } from '@/lib/actions/whatsapp'
 
 export function AgenteSwitch({ propertyId, ativo }: { propertyId: string; ativo: boolean }) {
   const [busy, start] = useTransition()
@@ -120,5 +120,23 @@ export function TextoCanal({ texto, bookingId, etapa }: { texto: string; booking
         </button>
       </div>
     </div>
+  )
+}
+
+export function AvisoLimpezaForm({ propertyId, ativo, prestadorId, prestadores }: { propertyId: string; ativo: boolean; prestadorId: string; prestadores: { id: string; nome: string; temTelefone: boolean }[] }) {
+  const [busy, start] = useTransition()
+  const { toast } = useToast()
+  if (prestadores.length === 0) return <p className="text-xs text-[#64748B]">Nenhum prestador vinculado a este imóvel. Vincule em Equipe para usar o aviso.</p>
+  return (
+    <form action={(fd) => start(async () => toast({ title: await salvarAvisoLimpeza(propertyId, fd) }))} className="space-y-2">
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" name="ativo" defaultChecked={ativo} className="h-4 w-4" /> Avisar o prestador no dia do check-out
+      </label>
+      <select name="prestadorId" defaultValue={prestadorId} className="block w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm">
+        <option value="">Escolha o prestador</option>
+        {prestadores.map((p) => <option key={p.id} value={p.id}>{p.nome}{p.temTelefone ? '' : ' (sem telefone)'}</option>)}
+      </select>
+      <button disabled={busy} className="rounded-xl bg-[#0F172A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Salvar</button>
+    </form>
   )
 }
